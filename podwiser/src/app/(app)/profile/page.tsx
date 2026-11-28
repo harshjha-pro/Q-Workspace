@@ -4,13 +4,13 @@ import Link from "next/link";
 import { BookOpen, CheckSquare, Library, Lightbulb, Pencil, Settings, ListMusic, Bell } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
 import { Avatar, Card, Empty, IconLink, LinkButton, ListRow } from "@/components/ui";
-import { me } from "@/data/people";
-import { useLibrary, useSession } from "@/lib/store";
+import { useLibrary, useMe, useSession } from "@/lib/store";
 
 export default function MyProfile() {
   const status = useSession((s) => s.status);
   const follows = useSession((s) => s.follows);
   const lib = useLibrary();
+  const me = useMe();
   if (status !== "user")
     return (
       <Page>
@@ -64,7 +64,7 @@ export default function MyProfile() {
           </div>
           <h1 className="mt-3 text-2xl font-extrabold">{me.name}</h1>
           <p className="text-sm text-muted">
-            {me.tagline} · Podwiser member since {me.memberSince}
+            @{me.handle} · {me.tagline}
           </p>
           <div className="mt-5 grid w-full grid-cols-3">
             {[
@@ -108,7 +108,6 @@ export default function MyProfile() {
           <ListRow href="/my-space/takeaways" icon={<Lightbulb />} title="My Takeaways" />
           <ListRow href="/my-space/checklists" icon={<CheckSquare />} title="My Checklists" />
           <ListRow href="/my-space/playlists" icon={<ListMusic />} title="My Playlists & Collections" />
-          <ListRow href={`/u/${me.handle}`} icon={<BookOpen />} title="View public profile" />
         </Card>
       </div>
     </Page>

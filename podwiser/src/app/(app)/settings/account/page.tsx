@@ -2,18 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Apple, Bell, KeyRound, Link2, LogOut, Mail, Palette, Phone, Shield, ShieldCheck, Sparkles, Trash2, Smartphone } from "lucide-react";
+import { Apple, AtSign, Bell, KeyRound, Link2, LogOut, Mail, Palette, Phone, Shield, ShieldCheck, Sparkles, Trash2, Smartphone } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
 import { GoogleG } from "@/components/auth";
 import { Sheet } from "@/components/sheets";
 import { Button, Card, Field, Input, ListRow, Tag } from "@/components/ui";
-import { me } from "@/data/people";
-import { useSession, useUI } from "@/lib/store";
+import { useMe, useSession, useUI } from "@/lib/store";
 
 /** Account Settings, now with Log out (missing in the designs) and the Connected Accounts / Security contents. */
 export default function AccountSettings() {
   const router = useRouter();
-  const email = useSession((s) => s.email) || me.email;
+  const me = useMe();
   const signOut = useSession((s) => s.signOut);
   const toast = useUI((s) => s.toast);
   const [sheet, setSheet] = useState<null | "password" | "connected" | "security" | "logout">(null);
@@ -23,8 +22,9 @@ export default function AccountSettings() {
       <Header title="Account Settings" />
       <div className="space-y-5 px-5 pt-4">
         <Card className="overflow-hidden">
-          <ListRow icon={<Mail className="text-brand" />} title="Email Address" subtitle={email} onClick={() => toast("Changing email sends a verification link (M2)")} />
-          <ListRow icon={<Phone className="text-brand" />} title="Phone Number" subtitle={me.phone} onClick={() => toast("Phone is optional and used only for account recovery")} />
+          <ListRow icon={<AtSign className="text-brand" />} title="Username" subtitle={`@${me.handle}`} chevron={false} />
+          <ListRow icon={<Mail className="text-brand" />} title="Email Address" subtitle={me.email || "Not added yet"} onClick={() => toast("Adding an email arrives with accounts in M2")} />
+          <ListRow icon={<Phone className="text-brand" />} title="Phone Number" subtitle="Not added yet" onClick={() => toast("Phone is optional and used only for account recovery")} />
         </Card>
 
         <section>

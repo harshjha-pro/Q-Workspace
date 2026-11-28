@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { me as sampleMe } from "@/data/people";
 
 // Prototype state lives on the device. In M2+ these slices sync to Supabase,
 // keeping the local copy as the offline-first cache.
@@ -44,6 +45,8 @@ export type TextSize = "sm" | "md" | "lg" | "xl";
 type SessionState = {
   status: "none" | "guest" | "user";
   email: string;
+  username: string;
+  displayName: string;
   interests: string[];
   follows: string[]; // "person:id" | "channel:id" | "topic:slug" | "user:handle" | "collection:id"
   settings: {
@@ -58,7 +61,8 @@ type SessionState = {
     email: Record<string, boolean>;
     pushPermission: "default" | "granted" | "denied" | "unsupported";
   };
-  signIn: (email?: string) => void;
+  signIn: (user: { username: string; name: string; email?: string }) => void;
+  setDisplayName: (name: string) => void;
   continueAsGuest: () => void;
   signOut: () => void;
   setInterests: (slugs: string[]) => void;
@@ -71,6 +75,8 @@ export const useSession = create<SessionState>()(
     (set) => ({
       status: "none",
       email: "",
+      username: "",
+      displayName: "",
       interests: ["business", "ai", "entrepreneurship"],
       follows: ["person:alex-morgan", "person:sarah-chen", "person:alex-rivera", "channel:knowledge-lab", "channel:mindful-tech", "channel:tech-today", "topic:entrepreneurship"],
       settings: {
@@ -85,9 +91,10 @@ export const useSession = create<SessionState>()(
         email: { product: true },
         pushPermission: "default",
       },
-      signIn: (email) => set({ status: "user", email: email ?? "sarah.johnson@example.com" }),
+      signIn: (u) => set({ status: "user", username: u.username, displayName: u.name, email: u.email ?? "" }),
+      setDisplayName: (displayName) => set({ displayName }),
       continueAsGuest: () => set({ status: "guest" }),
-      signOut: () => set({ status: "none" }),
+      signOut: () => set({ status: "none", username: "", displayName: "", email: "" }),
       setInterests: (interests) => set({ interests }),
       toggleFollow: (key) => set((s) => ({ follows: toggle(s.follows, key) })),
       setSetting: (k, v) => set((s) => ({ settings: { ...s.settings, [k]: v } })),
@@ -481,4 +488,12 @@ export function useGuard() {
     if (status === "user") action();
     else openGate(reason);
   };
+}
+
+/** The signed-in listener's profile: sample profile fields with the real username and name. */
+export function useMe() {
+  const username = useSession((s) => s.username);
+  const displayName = useSession((s) => s.displayName);
+  const email = useSession((s) => s.email);
+  return { ...sampleMe, handle: username || sampleMe.handle, name: displayName || sampleMe.name, email };
 }

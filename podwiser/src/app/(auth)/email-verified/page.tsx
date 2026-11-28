@@ -25,7 +25,7 @@ export default function EmailVerified() {
         size="lg"
         className="mt-auto"
         onClick={() => {
-          signIn(email || undefined);
+          signIn({ username: (email || "listener").split("@")[0], name: "New Listener", email });
           router.push("/onboarding/interests");
         }}
       >

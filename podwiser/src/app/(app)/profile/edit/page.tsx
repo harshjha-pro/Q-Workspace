@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
 import { Avatar, Button, Field, Input, Textarea } from "@/components/ui";
-import { me } from "@/data/people";
-import { useUI } from "@/lib/store";
+import { useMe, useSession, useUI } from "@/lib/store";
 
 export default function EditProfile() {
   const router = useRouter();
   const toast = useUI((s) => s.toast);
+  const me = useMe();
+  const setDisplayName = useSession((s) => s.setDisplayName);
   const [f, setF] = useState({ name: me.name, username: me.handle, bio: me.bio, website: me.website });
   const valid = f.name.trim().length > 0 && /^[a-z0-9_.]{3,20}$/.test(f.username) && (!f.website || /^https?:\/\/\S+$/.test(f.website));
   return (
@@ -21,6 +22,7 @@ export default function EditProfile() {
         onSubmit={(e) => {
           e.preventDefault();
           if (!valid) return;
+          setDisplayName(f.name.trim());
           toast("Profile saved");
           router.back();
         }}
@@ -39,8 +41,8 @@ export default function EditProfile() {
           <Field label="Display Name" required>
             <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
           </Field>
-          <Field label="Username" hint="3–20 characters: lowercase letters, numbers, . and _">
-            <Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} />
+          <Field label="Username" hint="Your login username can’t be changed during the preview">
+            <Input value={f.username} readOnly className="bg-surface-2 text-muted" />
           </Field>
           <Field label="Bio" hint={`${f.bio.length}/160`}>
             <Textarea maxLength={160} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} className="min-h-24" />

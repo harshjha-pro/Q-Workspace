@@ -9,9 +9,9 @@ import { EpisodeHeader, EpisodeTabs, NotFound, channelOf } from "@/components/ep
 import { usePlay } from "@/components/player";
 import { Avatar, Cover, PillTabs, Select } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
-import { communityUsers, me } from "@/data/people";
+import { communityUsers } from "@/data/people";
 import { cn, ts } from "@/lib/format";
-import { useGuard, useUI } from "@/lib/store";
+import { useGuard, useMe, useUI } from "@/lib/store";
 
 type Comment = { id: string; handle: string; text: string; ago: string; likes: number; liked?: boolean; mine?: boolean };
 
@@ -29,6 +29,7 @@ export default function Discussion() {
   const [comments, setComments] = useState<Comment[]>(seed);
   const [text, setText] = useState("");
   const guard = useGuard();
+  const me = useMe();
   const openReport = useUI((s) => s.openReport);
   const play = usePlay();
   if (!ep) return <NotFound />;
