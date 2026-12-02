@@ -8,7 +8,7 @@ import { lastUndo, markOff, onUndoChange, toggleHabit, undoLast, unmarkOff } fro
 import { db } from '../data/db';
 import { useEngine, type EngineState } from '../data/engine';
 import { type Round } from '../domain/allocate';
-import { formatLong, formatShort, sundayOnOrBefore } from '../domain/dates';
+import { formatLong, formatShort } from '../domain/dates';
 import { HABITS, streak, type HabitKey } from '../domain/habits';
 import { phaseStatus } from '../domain/status';
 import {
@@ -16,7 +16,6 @@ import {
   finalWeekList,
   todayList,
   weakTopicsForCloseout,
-  weeklyTestScope,
   type TodayItem,
 } from '../domain/today';
 import type { Progress } from '../domain/types';
@@ -223,16 +222,8 @@ function TodayBody({ e }: { e: EngineState }) {
         </DayCard>
       )}
       {day.type === 'buffer' && <DayCard icon="clock" title="Buffer day">The planned days of this phase are used up. Finish what is left below.</DayCard>}
-      {day.testNo && (
-        <DayCard icon="trophy" title={`Weekly test ${day.testNo}`}>
-          <SundayScope e={e} />
-          <button type="button" onClick={() => navigate('tests')} className="mt-1 min-h-11 font-semibold text-primary">
-            Log test
-          </button>
-        </DayCard>
-      )}
       {day.type === 'mock' && (
-        <DayCard icon="trophy" title={`Mock ${(phase.mocks ?? []).indexOf(today) + 1} today`}>Full-length, timed, both papers. Log it afterwards.</DayCard>
+        <DayCard icon="trophy" title={`Mock ${(phase.mocks ?? []).indexOf(today) + 1} today`}>Full-length, timed, both papers.</DayCard>
       )}
       {day.dayKind === 'clinic' && day.planDay && (
         <DayCard icon="clipboard" title="Saturday clinic">
@@ -243,13 +234,13 @@ function TodayBody({ e }: { e: EngineState }) {
         </DayCard>
       )}
       {day.dayKind === 'closeout' && (
-        <CloseoutCard e={e} title={day.planDay === day.planDays ? 'Close-out: exit tests today' : 'Close-out day'} name={name} />
+        <CloseoutCard e={e} title={day.planDay === day.planDays ? 'Close-out: last day of Revision 1' : 'Close-out day'} name={name} />
       )}
       {day.dayKind === 'special' && day.specialName && (
         day.specialName.toLowerCase().includes('repair') ? (
           <CloseoutCard e={e} title="Repair day" name={name} />
         ) : (
-          <DayCard icon="clipboard" title={day.specialName}>Go through the mock: list every wrong or guessed question in the error log, by topic.</DayCard>
+          <DayCard icon="clipboard" title={day.specialName}>Go through the mock: note every wrong or guessed question and mark those topics AMBER or RED.</DayCard>
         )
       )}
       {day.type === 'final' && day.planDay === day.planDays && (
@@ -300,7 +291,7 @@ function TodayBody({ e }: { e: EngineState }) {
           Start Studying <Icon name="play" size={16} fill="currentColor" />
         </button>
       )}
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid grid-cols-1 gap-2">
         {day.type !== 'off' ? (
           <button type="button" onClick={() => void offNow()} className="min-h-12 rounded-xl border-2 border-mark-red bg-white text-[15px] font-semibold text-mark-red active:bg-[#fdeaea]">
             Mark today off
@@ -310,26 +301,11 @@ function TodayBody({ e }: { e: EngineState }) {
             Rest days…
           </button>
         )}
-        <button type="button" onClick={() => navigate('tests')} className="min-h-12 rounded-xl border-2 border-primary bg-white text-[15px] font-semibold text-primary active:bg-primary-soft">
-          + Log test
-        </button>
       </div>
       <UndoButton />
     </>
   );
 }
-
-function SundayScope({ e }: { e: EngineState }) {
-  const s = weeklyTestScope(e.seed, e.day.phase, sundayOnOrBefore(e.today), e.off);
-  if (!s.thisWeek.length) return <p>Scope: this week's topics (about 60%) and older ones (about 40%).</p>;
-  return (
-    <p>
-      Scope: {s.thisWeek.length} topic{s.thisWeek.length === 1 ? '' : 's'} from this week (about 60%)
-      {s.older.length ? ` and ${s.older.length} older (about 40%)` : ''}.
-    </p>
-  );
-}
-
 
 function CloseoutCard({ e, title, name }: { e: EngineState; title: string; name: (id: string) => string }) {
   const { red, amber } = weakTopicsForCloseout(e.seed, e.progress);

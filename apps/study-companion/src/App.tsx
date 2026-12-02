@@ -32,8 +32,6 @@ function Routes({ route }: { route: string[] }) {
       return id === 'catchup' ? <CatchUpScreen /> : <StatusScreen />;
     case 'clinic':
       return <ClinicScreen date={id ?? ''} />;
-    case 'tests':
-      return <ComingSoon title="Tests" milestone="M3" items={['Log test with net marks', 'Score trend', 'Error log and retests']} />;
     case 'progress':
       return <ProgressScreen tab={id} />;
     case 'settings':

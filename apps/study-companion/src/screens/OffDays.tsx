@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon';
 import { toast } from '../components/Toast';
 import { editOffReason, markOff, unmarkOff } from '../data/actions';
 import { useEngine } from '../data/engine';
-import { isSunday, offStudyDaysIn, testDateForSunday } from '../domain/calendar';
+import { isSunday, offStudyDaysIn } from '../domain/calendar';
 import { formatLong, formatShort, isISODate } from '../domain/dates';
 import { phaseStatus } from '../domain/status';
 import { navigate } from '../router';
@@ -32,7 +32,7 @@ export function MarkDayOffScreen() {
     const phase = plan.find((p) => d >= p.start && d <= p.end) ?? e.day.phase;
     const s = phaseStatus(e.seed, phase, e.progress, next, e.today);
     toast(
-      isSunday(d) ? `Sunday off. Test moves to ${formatShort(testDateForSunday(d, next))}.` : `Rest day. Buffer left: ${s ? s.buffer : 0} days.`,
+      isSunday(d) ? 'Sunday marked off. Study dates do not change.' : `Rest day. Buffer left: ${s ? s.buffer : 0} days.`,
       { undo: true },
     );
     setReason('');
@@ -97,7 +97,7 @@ export function MarkDayOffScreen() {
         <div className="mt-5">
           <InfoBox>
             {isSunday(d)
-              ? 'A Sunday off only moves the weekly test to the next free day. Study dates do not change.'
+              ? 'Sunday is not a study day, so marking it off does not change any dates or the buffer.'
               : 'The plan will automatically adjust for this day: later dates move by one study day and the buffer goes down by one.'}
           </InfoBox>
         </div>
@@ -163,7 +163,7 @@ function LedgerRow({ date, reason, past }: { date: string; reason: string; past:
     <div className="flex items-center gap-2 px-4 py-2">
       <div className="w-24 shrink-0">
         <p className={`text-[15px] font-semibold tabular ${past ? 'text-muted' : 'text-ink'}`}>{formatShort(date)}</p>
-        <p className="text-[12px] text-muted">{date.slice(0, 4)}{isSunday(date) ? ' · test moved' : ''}</p>
+        <p className="text-[12px] text-muted">{date.slice(0, 4)}{isSunday(date) ? ' · Sunday' : ''}</p>
       </div>
       <input
         value={text}

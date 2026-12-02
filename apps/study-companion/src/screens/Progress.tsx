@@ -35,7 +35,6 @@ const r1 = (h: number) => Math.round(h * 10) / 10;
 export function ProgressScreen({ tab }: { tab?: string }) {
   const e = useEngine();
   const habits = useLiveQuery(() => db.habits.toArray(), []);
-  const tests = useLiveQuery(() => db.tests.toArray(), []);
   const active: Tab = tab === 'topic' || tab === 'paper' ? tab : 'overview';
   return (
     <>
@@ -54,8 +53,8 @@ export function ProgressScreen({ tab }: { tab?: string }) {
         ))}
       </div>
       <Screen>
-        {e && habits && tests && (
-          <ProgressBody e={e} tab={active} habits={habits} tests={tests} />
+        {e && habits && (
+          <ProgressBody e={e} tab={active} habits={habits} />
         )}
       </Screen>
     </>
@@ -66,12 +65,10 @@ function ProgressBody({
   e,
   tab,
   habits,
-  tests,
 }: {
   e: EngineState;
   tab: Tab;
   habits: { date: string; key: string; done: boolean }[];
-  tests: { type: string; correct: number; wrong: number; questions: number }[];
 }) {
   const caTicks = habits.filter((h) => h.key === 'CA' && h.done).length;
   const hours = hoursSummary(e.seed, e.progress, caTicks);
@@ -84,10 +81,6 @@ function ProgressBody({
     e.off,
     e.seed.meta.phases[0].start,
   );
-  const scored = tests.filter((t) => t.questions > 0);
-  const avg = scored.length ? Math.round(scored.reduce((s, t) => s + t.correct / t.questions, 0) / scored.length * 100) : null;
-  const mocksDone = tests.filter((t) => t.type === 'mock').length;
-  const mockTotal = e.seed.meta.phases.flatMap((p) => p.mocks ?? []).length;
   const points = planVsActual(e.seed, e.progress, e.off, e.today);
   const marks = markCounts(e.seed, e.progress);
   const weak = weakTopics(e.seed, e.progress);
@@ -107,9 +100,9 @@ function ProgressBody({
 
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         <Tile icon="clock" iconClass="text-primary" value={`${r1(hours.overall.done)}h`} label="Study Hours" />
-        <Tile icon="trophy" iconClass="text-mark-amber" value={avg === null ? '—' : `${avg}%`} label="Avg Score" />
+        <Tile icon="book" iconClass="text-mark-green" value={`${hours.topicsLearned} / ${hours.topicsTotal}`} label="Topics Learned" />
         <Tile icon="flame" iconClass="text-paper2" value={`${streak} day${streak === 1 ? '' : 's'}`} label="Streak" />
-        <Tile icon="calendar" iconClass="text-primary" value={`${mocksDone} / ${mockTotal}`} label="Mocks" />
+        <Tile icon="calendar" iconClass="text-primary" value={off ? `${off.used} / ${off.allowance}` : '—'} label="Rest Days Used" />
       </div>
 
       <SectionTitle>Subject Wise Progress</SectionTitle>

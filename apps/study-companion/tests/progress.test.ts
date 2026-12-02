@@ -124,7 +124,6 @@ describe('week topics without dates', () => {
       ['P1-14', 8, true],
     ]);
     expect(s.topics[2][0]).toMatchObject({ id: 'P2-1', hours: 6, fromEarlier: false, continues: false });
-    expect(s.testNos).toEqual([1]);
     expect(s.studyDays).toBe(4);
   });
   it('week 2 marks a topic carried over from week 1', () => {

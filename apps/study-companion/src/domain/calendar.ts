@@ -3,7 +3,7 @@ import type { ISODate, Phase } from './types';
 
 /**
  * Calendar model (spec 5.1): study days are Monday–Saturday that are not
- * marked off; Sunday is test day. All functions take the off days as a Set of
+ * marked off; Sunday is not a study day. All functions take the off days as a Set of
  * ISO dates and never touch the clock.
  */
 
@@ -68,23 +68,7 @@ export function studyDaysBetween(a: ISODate, b: ISODate, off: OffSet = NONE): nu
   return -countStudyDays(addDays(b, 1), a, off);
 }
 
-/** Off days that fall on Mon–Sat inside [from, to]. A Sunday off only moves the test. */
+/** Off days that fall on Mon–Sat inside [from, to]. Sundays are not study days, so they do not count. */
 export function offStudyDaysIn(from: ISODate, to: ISODate, off: OffSet): ISODate[] {
   return [...off].filter((d) => d >= from && d <= to && !isSunday(d)).sort();
-}
-
-/** The Sunday test moves to the next day that is not marked off when its Sunday is off. */
-export function testDateForSunday(sunday: ISODate, off: OffSet = NONE): ISODate {
-  let d = sunday;
-  while (off.has(d)) d = addDays(d, 1);
-  return d;
-}
-
-/** Sundays from the first on/after `from` up to `to`, numbered 1, 2, … */
-export function sundaysBetween(from: ISODate, to: ISODate): ISODate[] {
-  const out: ISODate[] = [];
-  let d = from;
-  while (!isSunday(d)) d = addDays(d, 1);
-  for (; d <= to; d = addDays(d, 7)) out.push(d);
-  return out;
 }

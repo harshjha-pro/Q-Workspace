@@ -1,5 +1,5 @@
 import { allocate, capacityOf, dayTemplate, phaseItems, plannedHoursThrough, roundOf, type DayKind, type PlanItem, type Round } from './allocate';
-import { isSunday, nthStudyDay, planDayOf, sundaysBetween, testDateForSunday, type OffSet } from './calendar';
+import { isSunday, nthStudyDay, planDayOf, type OffSet } from './calendar';
 import { addDays, diffDays, formatShort, startOfWeek } from './dates';
 import { completedOn, elapsedPlanDays } from './status';
 import type { ISODate, Phase, Progress, Seed } from './types';
@@ -18,28 +18,7 @@ export interface DayInfo {
   /** Kind of plan day from the phase template (clinic, close-out, special…). */
   dayKind: DayKind | null;
   specialName: string | null;
-  /** Weekly test held today (Sunday, or the day it moved to). */
-  testNo: number | null;
   label: string;
-}
-
-/** Weekly test numbers: Sundays from the first plan Sunday, Test 1, 2, … */
-export function weeklyTestNo(phases: Phase[], sunday: ISODate): number | null {
-  const all = sundaysBetween(phases[0].start, phases[phases.length - 1].end);
-  const i = all.indexOf(sunday);
-  return i >= 0 ? i + 1 : null;
-}
-
-/** The test number held on a date, after moving tests off Sundays marked off. */
-export function testOn(phases: Phase[], date: ISODate, off: OffSet): number | null {
-  // A moved test lands within a few days after its Sunday.
-  for (let back = 0; back <= 6; back++) {
-    const sun = addDays(date, -back);
-    if (!isSunday(sun)) continue;
-    const no = weeklyTestNo(phases, sun);
-    if (no && testDateForSunday(sun, off) === date) return no;
-  }
-  return null;
 }
 
 export function phaseIndexOf(phases: Phase[], date: ISODate): number {
@@ -50,8 +29,7 @@ export function phaseIndexOf(phases: Phase[], date: ISODate): number {
 export function dayInfo(phases: Phase[], date: ISODate, off: OffSet): DayInfo {
   const first = phases[0];
   const last = phases[phases.length - 1];
-  const testNo = testOn(phases, date, off);
-  const base = { date, testNo, specialName: null as string | null, dayKind: null as DayKind | null };
+  const base = { date, specialName: null as string | null, dayKind: null as DayKind | null };
   if (date < first.start) {
     return { ...base, phase: first, type: 'before', planDay: null, planDays: first.planDays, label: `Starts ${formatShort(first.start)}` };
   }
@@ -67,7 +45,7 @@ export function dayInfo(phases: Phase[], date: ISODate, off: OffSet): DayInfo {
     const n = diffDays(phase.start, date) + 1;
     return { ...base, phase, type: 'final', planDay: n, planDays: phase.planDays, label: n === phase.planDays ? 'Confidence Day' : `Final week · Day ${n} of ${phase.planDays}` };
   }
-  if (isSunday(date)) return { ...base, phase, type: 'sunday', planDay: null, planDays: phase.planDays, label: 'Sunday: test day' };
+  if (isSunday(date)) return { ...base, phase, type: 'sunday', planDay: null, planDays: phase.planDays, label: 'Sunday' };
 
   const n = planDayOf(phase.start, date, off)!;
   if (n > phase.planDays) return { ...base, phase, type: 'buffer', planDay: n, planDays: phase.planDays, label: 'Buffer day' };
@@ -202,24 +180,6 @@ export function finalWeekList(seed: Seed, phase: Phase, paper: 1 | 2, progress: 
   }));
 }
 
-/** Weekly test scope: topics the plan finishes this week (~60%) plus older ones (~40%). */
-export function weeklyTestScope(seed: Seed, phase: Phase, sunday: ISODate, off: OffSet): { thisWeek: PlanItem[]; older: PlanItem[] } {
-  const monday = addDays(sunday, -6);
-  const thisWeek: PlanItem[] = [];
-  const older: PlanItem[] = [];
-  if (!phase.capacity) return { thisWeek, older };
-  for (const paper of [2, 1] as const) {
-    const items = phaseItems(seed, phase, paper);
-    const a = allocate(items, capacityOf(phase, paper), dayTemplate(phase));
-    for (const it of items) {
-      const d = nthStudyDay(phase.start, a.finishDay.get(it.id) ?? 1, off);
-      if (d >= monday && d < sunday) thisWeek.push(it);
-      else if (d < monday) older.push(it);
-    }
-  }
-  return { thisWeek, older };
-}
-
 // ---------- Week list (Plan tab) ----------
 
 export interface DayPour {
@@ -331,7 +291,6 @@ export interface WeekTopic {
 
 export interface WeekSummary {
   topics: Record<1 | 2, WeekTopic[]>;
-  testNos: number[];
   mocks: number;
   restDays: number;
   clinics: number;
@@ -344,9 +303,8 @@ export interface WeekSummary {
 /** The week's topics as one list per paper (no per-day split), plus the week's events. */
 export function weekSummary(w: WeekView): WeekSummary {
   const topics: Record<1 | 2, WeekTopic[]> = { 1: [], 2: [] };
-  const s: WeekSummary = { topics, testNos: [], mocks: 0, restDays: 0, clinics: 0, closeoutDays: 0, specialDays: [], studyDays: 0, finalWeek: false };
+  const s: WeekSummary = { topics, mocks: 0, restDays: 0, clinics: 0, closeoutDays: 0, specialDays: [], studyDays: 0, finalWeek: false };
   for (const d of w.days) {
-    if (d.info.testNo) s.testNos.push(d.info.testNo);
     if (d.info.type === 'mock') s.mocks++;
     if (d.info.type === 'off') s.restDays++;
     if (d.info.type === 'final') s.finalWeek = true;

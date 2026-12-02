@@ -209,10 +209,6 @@ function TopicDetail({ topic, progress }: { topic: TopicRecord; progress: Progre
           {!isHabit && (
             <Card className="mt-6 divide-y divide-line">
               <div className="flex min-h-14 items-center justify-between px-4 text-[17px] font-semibold">
-                <span>Errors (0)</span>
-                <span className="text-[13px] font-normal text-muted">Error log arrives in M3</span>
-              </div>
-              <div className="flex min-h-14 items-center justify-between px-4 text-[17px] font-semibold">
                 <span>Next Revision</span>
                 <NextRevision topicId={topic.id} progress={progress} />
               </div>

@@ -3,10 +3,9 @@ import { AppBar, Card, InfoBox, Screen, SectionTitle } from '../components/Chrom
 import { Icon } from '../components/Icon';
 import { useEngine, type EngineState } from '../data/engine';
 import { roundOf, type Round } from '../domain/allocate';
-import { sundaysBetween, testDateForSunday } from '../domain/calendar';
 import { formatDayMonthYear, formatShort } from '../domain/dates';
 import { completedOn, phaseCompletion, type Gate } from '../domain/status';
-import { planWeeks, weekOf, weekSummary, weekView, weeklyTestNo, type ItemState } from '../domain/today';
+import { planWeeks, weekOf, weekSummary, weekView, type ItemState } from '../domain/today';
 import type { Progress } from '../domain/types';
 import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
 import { StateCircle } from '../components/Status';
@@ -149,7 +148,6 @@ function Weekly({ e }: { e: EngineState }) {
 
   const events: string[] = [];
   if (sum.studyDays) events.push(`${sum.studyDays} study day${sum.studyDays === 1 ? '' : 's'}`);
-  for (const n of sum.testNos) events.push(`Weekly test ${n}`);
   if (sum.mocks) events.push(sum.mocks === 1 ? 'Mock' : `${sum.mocks} mocks`);
   if (sum.restDays) events.push(`${sum.restDays} rest day${sum.restDays === 1 ? '' : 's'}`);
   if (sum.clinics) events.push('Saturday clinic');
@@ -312,8 +310,6 @@ export function GateTable({ gates }: { gates: Gate[] }) {
 
 function Checkpoints({ e }: { e: EngineState }) {
   const phases = e.seed.meta.phases.filter((p) => p.capacity);
-  const all = sundaysBetween(e.seed.meta.phases[0].start, e.seed.meta.phases.at(-1)!.end);
-  const mocks = e.seed.meta.phases.flatMap((p) => p.mocks ?? []);
   return (
     <>
       {phases.map((p) => (
@@ -325,22 +321,6 @@ function Checkpoints({ e }: { e: EngineState }) {
         </section>
       ))}
 
-      <SectionTitle>Tests calendar</SectionTitle>
-      <Card className="divide-y divide-line">
-        {all.map((sun) => {
-          const no = weeklyTestNo(e.seed.meta.phases, sun);
-          const moved = testDateForSunday(sun, e.off);
-          const mock = mocks.indexOf(sun);
-          return (
-            <div key={sun} className={`flex min-h-12 items-center gap-3 px-4 py-2 text-[15px] ${mock >= 0 ? 'bg-primary-soft font-semibold' : ''} ${sun < e.today ? 'text-muted' : 'text-ink'}`}>
-              <Icon name="trophy" size={18} className={mock >= 0 ? 'text-mark-amber' : 'text-faint'} />
-              <span className="w-20 tabular">{formatShort(sun).slice(4)}</span>
-              <span className="flex-1">{mock >= 0 ? `Mock ${mock + 1}` : `Weekly test ${no}`}</span>
-              {moved !== sun && <span className="text-[13px] text-mark-amber-ink">moved to {formatShort(moved)}</span>}
-            </div>
-          );
-        })}
-      </Card>
     </>
   );
 }

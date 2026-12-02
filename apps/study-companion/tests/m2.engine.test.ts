@@ -7,8 +7,6 @@ import {
   nthStudyDay,
   planDayOf,
   studyDaysBetween,
-  sundaysBetween,
-  testDateForSunday,
 } from '../src/domain/calendar';
 import { addDays } from '../src/domain/dates';
 import { emptyProgress, setLearnState } from '../src/domain/progress';
@@ -198,21 +196,14 @@ describe('A6: three working days off in Phase 1', () => {
   });
 });
 
-describe('A7: a Sunday marked off', () => {
+describe('A7 (tests removed): a Sunday marked off', () => {
   const off = new Set(['2026-12-06']);
-  it('moves the test to the next free day', () => {
-    expect(testDateForSunday('2026-12-06', off)).toBe('2026-12-07');
-    expect(testDateForSunday('2026-12-06', new Set(['2026-12-06', '2026-12-07']))).toBe('2026-12-08');
-  });
   it('does not shift study dates or use the allowance', () => {
     const s = phaseStatus(seed, P1, noProgress, off, '2026-12-02')!;
     expect(s.papers[2].projectedFinish).toBe('2027-02-12');
     expect(s.papers[2].offDaysUsed).toBe(0);
     expect(s.buffer).toBe(12);
     expect(nthStudyDay(P1.start, 5, off)).toBe('2026-12-07');
-  });
-  it('numbers Sundays for weekly tests', () => {
-    expect(sundaysBetween(P1.start, P1.end).slice(0, 2)).toEqual(['2026-12-06', '2026-12-13']);
   });
 });
 
@@ -249,14 +240,14 @@ describe('checkpoints', () => {
   });
 });
 
-import { dayInfo, finalWeekList, planWeeks, testOn, todayList, weekView, weeklyTestScope } from '../src/domain/today';
+import { dayInfo, finalWeekList, planWeeks, todayList, weekView } from '../src/domain/today';
 import { caHours, streak } from '../src/domain/habits';
 
 describe('day labels', () => {
   const phases = seed.meta.phases;
   it('labels plan days, Sundays, rest, buffer, mock and final week', () => {
     expect(dayInfo(phases, '2026-12-02', none).label).toBe('Plan Day 1 of 63');
-    expect(dayInfo(phases, '2026-12-06', none).label).toBe('Sunday: test day');
+    expect(dayInfo(phases, '2026-12-06', none).label).toBe('Sunday');
     expect(dayInfo(phases, '2026-12-03', new Set(['2026-12-03'])).label).toBe('Rest day');
     expect(dayInfo(phases, '2027-02-13', none).label).toBe('Buffer day');
     expect(dayInfo(phases, '2027-04-25', none).label).toBe('Mock day');
@@ -268,13 +259,6 @@ describe('day labels', () => {
     expect(dayInfo(phases, nthStudyDay(P2.start, 6), none).dayKind).toBe('clinic');
     expect(dayInfo(phases, nthStudyDay(P2.start, 26), none).dayKind).toBe('closeout');
     expect(dayInfo(phases, nthStudyDay(P3.start, 9), none).specialName).toBe('Mock 1 analysis');
-  });
-  it('numbers weekly tests and moves them off a rest Sunday', () => {
-    expect(testOn(phases, '2026-12-06', none)).toBe(1);
-    expect(testOn(phases, '2026-12-13', none)).toBe(2);
-    const off = new Set(['2026-12-13']);
-    expect(testOn(phases, '2026-12-13', off)).toBeNull();
-    expect(testOn(phases, '2026-12-14', off)).toBe(2);
   });
 });
 
@@ -328,11 +312,6 @@ describe('week view and weekly test scope', () => {
     const weeks = planWeeks(seed.meta.phases);
     expect(weeks[0]).toBe('2026-11-30');
     expect(weeks[weeks.length - 1]).toBe('2027-05-10');
-  });
-  it('first weekly test covers this week\'s finished topics', () => {
-    const s = weeklyTestScope(seed, P1, '2026-12-06', none);
-    expect(s.thisWeek.map((i) => i.id)).toContain('P2-1');
-    expect(s.older).toEqual([]);
   });
 });
 

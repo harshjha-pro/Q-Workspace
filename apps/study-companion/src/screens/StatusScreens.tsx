@@ -118,7 +118,7 @@ export function CatchUpScreen() {
     'Shorten flowcharts on easy topics.',
     'Trim Paper I hours by about a fifth.',
     `Use your remaining buffer days (${s?.buffer ?? 0} left).`,
-    'Never drop daily current affairs, Sunday tests or accounts topics.',
+    'Never drop daily current affairs or accounts topics.',
   ];
   const actions: { icon: IconName; label: string; go: () => void }[] = [
     { icon: 'calendar', label: 'Reschedule Plan', go: () => navigate('settings') },

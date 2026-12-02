@@ -47,7 +47,6 @@ const TABS: { key: string; label: string; icon: IconName }[] = [
   { key: 'today', label: 'Today', icon: 'home' },
   { key: 'plan', label: 'Plan', icon: 'calendar' },
   { key: 'topics', label: 'Topics', icon: 'book' },
-  { key: 'tests', label: 'Tests', icon: 'tests' },
   { key: 'progress', label: 'Progress', icon: 'chart' },
 ];
 
@@ -57,7 +56,7 @@ export function TabBar({ active }: { active: string }) {
       aria-label="Main"
       className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] border-t border-line bg-white"
     >
-      <ul className="grid h-16 grid-cols-5">
+      <ul className="grid h-16 grid-cols-4">
         {TABS.map((t) => {
           const on = t.key === active;
           return (
@@ -86,7 +85,6 @@ function SolidTabIcon({ name }: { name: IconName }) {
     home: ['M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M10 21v-6.5h4V21'],
     calendar: ['M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 2v4M16 2v4', 'M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01'],
     book: ['M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z', 'M12 7v12'],
-    tests: ['M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19z', 'm8 12 3 3 5-6'],
   };
   const s = shapes[name];
   if (!s) return <Icon name={name} size={24} strokeWidth={2.4} />;

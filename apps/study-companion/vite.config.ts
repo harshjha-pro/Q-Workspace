@@ -33,7 +33,7 @@ export default defineConfig({
         ],
         shortcuts: [
           { name: 'Today', url: '/#/today', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
-          { name: 'Log test', url: '/#/tests/log', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+          { name: 'Topics', url: '/#/topics', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
         ],
       },
       workbox: {
