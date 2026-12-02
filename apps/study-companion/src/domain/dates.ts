@@ -56,6 +56,11 @@ export function startOfWeek(date: ISODate): ISODate {
   return addDays(date, dow === 0 ? -6 : 1 - dow);
 }
 
+/** The Sunday on or before the date (a moved test belongs to that Sunday). */
+export function sundayOnOrBefore(date: ISODate): ISODate {
+  return addDays(date, -dayOfWeek(date));
+}
+
 /** Today's calendar date in the plan's time zone. */
 export function todayISO(now: Date = new Date(), timeZone: string = PLAN_TIME_ZONE): ISODate {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -84,4 +89,16 @@ export function formatLong(date: ISODate): string {
 export function formatDayMonthYear(date: ISODate): string {
   const d = toUTC(date);
   return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** "30 Nov – 6 Dec 2026" */
+export function formatRange(a: ISODate, b: ISODate): string {
+  const da = toUTC(a);
+  const db = toUTC(b);
+  const left = da.getUTCMonth() === db.getUTCMonth() && da.getUTCFullYear() === db.getUTCFullYear()
+    ? `${da.getUTCDate()}`
+    : da.getUTCFullYear() === db.getUTCFullYear()
+      ? `${da.getUTCDate()} ${MONTH_SHORT[da.getUTCMonth()]}`
+      : formatDayMonthYear(a);
+  return `${left} – ${formatDayMonthYear(b)}`;
 }

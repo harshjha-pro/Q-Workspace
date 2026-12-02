@@ -80,3 +80,52 @@ export async function updateProgress(
   void requestPersistence();
   return next;
 }
+
+// ---------- Off days ----------
+
+export async function markOff(date: ISODate, reason: string): Promise<void> {
+  const before = (await db.offDays.get(date)) ?? null;
+  await db.offDays.put({ date, reason: reason.trim(), createdAt: Date.now() });
+  pushUndo({
+    label: 'Rest day',
+    undo: async () => {
+      if (before) await db.offDays.put(before);
+      else await db.offDays.delete(date);
+    },
+  });
+  void requestPersistence();
+}
+
+export async function unmarkOff(date: ISODate): Promise<void> {
+  const before = await db.offDays.get(date);
+  if (!before) return;
+  await db.offDays.delete(date);
+  pushUndo({ label: 'Remove rest day', undo: async () => void (await db.offDays.put(before)) });
+}
+
+export async function editOffReason(date: ISODate, reason: string): Promise<void> {
+  await db.offDays.update(date, { reason: reason.trim() });
+}
+
+// ---------- Habits ----------
+
+export async function toggleHabit(date: ISODate, key: 'CA' | 'RECALL' | 'MCQ'): Promise<boolean> {
+  const row = await db.habits.get([date, key]);
+  const done = !row?.done;
+  await db.habits.put({ date, key, done });
+  pushUndo({
+    label: 'Habit',
+    undo: async () => {
+      if (row) await db.habits.put(row);
+      else await db.habits.delete([date, key]);
+    },
+  });
+  void requestPersistence();
+  return done;
+}
+
+// ---------- Small key/value state (clinic checklists, etc.) ----------
+
+export async function setFlag(key: string, value: unknown): Promise<void> {
+  await putSetting(key, value);
+}

@@ -1,0 +1,68 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useMemo, useState } from 'react';
+import { todayISO } from '../domain/dates';
+import { checkpoints, phaseStatus, type Gate, type PhaseStatus } from '../domain/status';
+import { dayInfo, type DayInfo } from '../domain/today';
+import type { ISODate, Progress, Seed } from '../domain/types';
+import { db, type OffDay } from './db';
+
+export interface EngineState {
+  seed: Seed;
+  progress: Map<string, Progress>;
+  off: Set<ISODate>;
+  offDays: OffDay[];
+  today: ISODate;
+  day: DayInfo;
+  status: PhaseStatus | null;
+  gates: Gate[];
+}
+
+/** Today's date in India, refreshed every minute so the app rolls over at midnight. */
+export function useToday(): ISODate {
+  const [t, setT] = useState(todayISO);
+  useEffect(() => {
+    const id = setInterval(() => setT(todayISO()), 60_000);
+    const onVis = () => setT(todayISO());
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+  return t;
+}
+
+/** Plan content as a Seed object, read from IndexedDB. */
+export function useSeed(): Seed | undefined {
+  return useLiveQuery(async () => {
+    const plan = await db.plan.toCollection().first();
+    const topics = await db.topics.toArray();
+    if (!plan) return undefined;
+    const order = (id: string) => [...plan.order.learn.paper1, ...plan.order.learn.paper2].indexOf(id);
+    topics.sort((a, b) => a.paper - b.paper || order(a.id) - order(b.id) || a.id.localeCompare(b.id, 'en', { numeric: true }));
+    return {
+      seedVersion: plan.seedVersion,
+      meta: plan.meta,
+      order: plan.order,
+      topics: topics.map(({ learnOrder: _l, reviseOrder: _r, ...t }) => t),
+    } satisfies Seed;
+  }, []);
+}
+
+/** Everything the Today and Plan screens need, recomputed live from the database. */
+export function useEngine(): EngineState | undefined {
+  const seed = useSeed();
+  const today = useToday();
+  const progressRows = useLiveQuery(() => db.progress.toArray(), []);
+  const offDays = useLiveQuery(() => db.offDays.orderBy('date').toArray(), []);
+
+  return useMemo(() => {
+    if (!seed || !progressRows || !offDays) return undefined;
+    const progress = new Map(progressRows.map((p) => [p.topicId, p]));
+    const off = new Set(offDays.map((o) => o.date));
+    const day = dayInfo(seed.meta.phases, today, off);
+    const status = day.type === 'before' ? phaseStatus(seed, seed.meta.phases[0], progress, off, today) : phaseStatus(seed, day.phase, progress, off, today);
+    const gates = checkpoints(seed, seed.meta.phases, day.phase.id, progress, off, today);
+    return { seed, progress, off, offDays, today, day, status, gates };
+  }, [seed, progressRows, offDays, today]);
+}

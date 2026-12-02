@@ -5,7 +5,9 @@ import { tickDateLabel, topicMeta } from '../components/TopicBits';
 import { toast } from '../components/Toast';
 import { today, updateProgress } from '../data/actions';
 import { useProgress, useTopic } from '../data/hooks';
-import { formatShort } from '../domain/dates';
+import { useEngine } from '../data/engine';
+import { formatDayMonthYear, formatShort } from '../domain/dates';
+import { nextRevision } from '../domain/today';
 import { LEARN_STATE_LABELS, setLearnState, setMark, ticks, toggleTick } from '../domain/progress';
 import type { LearnState, Mark, Progress, TopicRecord } from '../domain/types';
 import { navigate } from '../router';
@@ -209,9 +211,7 @@ function TopicDetail({ topic, progress }: { topic: TopicRecord; progress: Progre
               </div>
               <div className="flex min-h-14 items-center justify-between px-4 text-[17px] font-semibold">
                 <span>Next Revision</span>
-                <span className="flex items-center gap-2 text-[15px] font-normal text-muted">
-                  <Icon name="calendar" size={18} /> Scheduled in M2
-                </span>
+                <NextRevision topicId={topic.id} progress={progress} />
               </div>
             </Card>
           )}
@@ -262,5 +262,17 @@ function NotesBox({ topicId, value, inputRef }: { topicId: string; value: string
         {saved ? 'Saved on this device' : 'Saving…'}
       </p>
     </div>
+  );
+}
+
+function NextRevision({ topicId, progress }: { topicId: string; progress: Progress }) {
+  const e = useEngine();
+  if (!e) return null;
+  const next = nextRevision(e.seed, topicId, progress, e.off);
+  return (
+    <span className="flex items-center gap-2 text-[15px] font-normal text-ink tabular">
+      <Icon name="calendar" size={18} className="text-muted" />
+      {next ? `${next.round.toUpperCase()} · ${formatDayMonthYear(next.date)}` : 'All rounds done'}
+    </span>
   );
 }
