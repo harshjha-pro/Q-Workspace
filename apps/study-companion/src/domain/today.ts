@@ -316,3 +316,56 @@ export function nextRevision(seed: Seed, topicId: string, p: Progress | undefine
   }
   return null;
 }
+
+export interface WeekTopic {
+  id: string;
+  name: string;
+  paper: 1 | 2;
+  /** Hours the plan gives this topic in this week. */
+  hours: number;
+  /** Started in an earlier week. */
+  fromEarlier: boolean;
+  /** Not finished by the end of this week. */
+  continues: boolean;
+}
+
+export interface WeekSummary {
+  topics: Record<1 | 2, WeekTopic[]>;
+  testNos: number[];
+  mocks: number;
+  restDays: number;
+  clinics: number;
+  closeoutDays: number;
+  specialDays: string[];
+  studyDays: number;
+  finalWeek: boolean;
+}
+
+/** The week's topics as one list per paper (no per-day split), plus the week's events. */
+export function weekSummary(w: WeekView): WeekSummary {
+  const topics: Record<1 | 2, WeekTopic[]> = { 1: [], 2: [] };
+  const s: WeekSummary = { topics, testNos: [], mocks: 0, restDays: 0, clinics: 0, closeoutDays: 0, specialDays: [], studyDays: 0, finalWeek: false };
+  for (const d of w.days) {
+    if (d.info.testNo) s.testNos.push(d.info.testNo);
+    if (d.info.type === 'mock') s.mocks++;
+    if (d.info.type === 'off') s.restDays++;
+    if (d.info.type === 'final') s.finalWeek = true;
+    if (d.info.type === 'study') s.studyDays++;
+    if (d.info.dayKind === 'clinic') s.clinics++;
+    if (d.info.dayKind === 'closeout') s.closeoutDays++;
+    if (d.info.dayKind === 'special' && d.info.specialName) s.specialDays.push(d.info.specialName);
+    for (const paper of [1, 2] as const) {
+      for (const p of d.pours[paper]) {
+        const list = topics[paper];
+        const existing = list.find((x) => x.id === p.id);
+        if (existing) {
+          existing.hours += p.hours;
+          existing.continues = !p.finishes;
+        } else {
+          list.push({ id: p.id, name: p.name, paper, hours: p.hours, fromEarlier: p.continued, continues: !p.finishes });
+        }
+      }
+    }
+  }
+  return s;
+}

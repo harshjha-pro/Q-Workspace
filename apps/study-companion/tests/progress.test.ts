@@ -92,3 +92,43 @@ describe('progress stats follow topic progress', () => {
     expect(nthStudyDay('2026-12-02', 2)).toBe('2026-12-03');
   });
 });
+
+import { groupBySubject, subjectCategories } from '../src/domain/topicList';
+import { weekSummary, weekView } from '../src/domain/today';
+
+describe('subject categories', () => {
+  const topics = buildTopicRecords(seed);
+  it('lists Paper II subjects first, in plan order, with counts', () => {
+    const cats = subjectCategories(topics);
+    expect(cats[0]).toEqual({ subject: 'Accounting', paper: 2, count: 15 });
+    expect(cats.map((c) => c.subject)).toContain('History');
+    expect(cats.reduce((n, c) => n + c.count, 0)).toBe(78);
+    const p1 = cats.filter((c) => c.paper === 1).map((c) => c.subject);
+    expect(p1[0]).toBe('History'); // P1-1 is first in the learn order
+  });
+  it('filters by subject and groups a list into sections', () => {
+    const acc = filterTopics(topics, new Map(), { ...DEFAULT_FILTER, subject: 'Accounting' });
+    expect(acc).toHaveLength(15);
+    const groups = groupBySubject(filterTopics(topics, new Map(), DEFAULT_FILTER), topics);
+    expect(groups[0].subject).toBe('Accounting');
+    expect(groups[0].topics[0].id).toBe('P2-1');
+    expect(groups.reduce((n, g) => n + g.topics.length, 0)).toBe(78);
+  });
+});
+
+describe('week topics without dates', () => {
+  it('week 1 lists each topic once with its hours this week', () => {
+    const s = weekSummary(weekView(seed, '2026-11-30', none, new Map()));
+    expect(s.topics[1].map((t) => [t.id, t.hours, t.continues])).toEqual([
+      ['P1-1', 4, false],
+      ['P1-14', 8, true],
+    ]);
+    expect(s.topics[2][0]).toMatchObject({ id: 'P2-1', hours: 6, fromEarlier: false, continues: false });
+    expect(s.testNos).toEqual([1]);
+    expect(s.studyDays).toBe(4);
+  });
+  it('week 2 marks a topic carried over from week 1', () => {
+    const s = weekSummary(weekView(seed, '2026-12-07', none, new Map()));
+    expect(s.topics[1][0]).toMatchObject({ id: 'P1-14', hours: 2, fromEarlier: true, continues: false });
+  });
+});

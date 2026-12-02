@@ -11,6 +11,8 @@ import {
   activeFilterCount,
   DEFAULT_FILTER,
   filterTopics,
+  groupBySubject,
+  subjectCategories,
   type SortKey,
   type StatusFilter,
   type TopicFilter,
@@ -51,6 +53,23 @@ function Chip({
       }`}
     >
       {children}
+    </button>
+  );
+}
+
+function SubjectChip({ on, onClick, label, count, paper }: { on: boolean; onClick: () => void; label: string; count?: number; paper?: 1 | 2 }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold ${
+        on ? 'border-primary bg-primary-soft text-primary' : 'border-line bg-white text-ink'
+      }`}
+    >
+      {paper && <span className={`h-2 w-2 rounded-full ${paper === 1 ? 'bg-paper1' : 'bg-paper2'}`} aria-hidden="true" />}
+      {label}
+      {count !== undefined && <span className="text-[12px] font-normal text-muted tabular">{count}</span>}
     </button>
   );
 }
@@ -97,6 +116,16 @@ export function TopicsScreen() {
     [topics, progress, filter, ctx],
   );
   const extra = activeFilterCount(filter);
+  const cats = useMemo(() => (topics ? subjectCategories(topics) : []), [topics]);
+  const sections = useMemo(() => (topics ? groupBySubject(list, topics) : []), [list, topics]);
+  const [closed, setClosed] = useState<Set<string>>(() => new Set(JSON.parse(sessionStorage.getItem('sc-topic-closed') ?? '[]')));
+  const toggleSection = (key: string) => {
+    const next = new Set(closed);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setClosed(next);
+    sessionStorage.setItem('sc-topic-closed', JSON.stringify([...next]));
+  };
 
   return (
     <>
@@ -116,8 +145,8 @@ export function TopicsScreen() {
 
         <div className="mt-3 flex items-center gap-2">
           <Chip on={filter.paper === 'all'} onClick={() => setFilter({ ...filter, paper: 'all' })}>All</Chip>
-          <Chip on={filter.paper === 1} onClick={() => setFilter({ ...filter, paper: 1 })}>Paper I</Chip>
-          <Chip on={filter.paper === 2} onClick={() => setFilter({ ...filter, paper: 2 })}>Paper II</Chip>
+          <Chip on={filter.paper === 1} onClick={() => setFilter({ ...filter, paper: 1, subject: '' })}>Paper I</Chip>
+          <Chip on={filter.paper === 2} onClick={() => setFilter({ ...filter, paper: 2, subject: '' })}>Paper II</Chip>
           <button
             type="button"
             onClick={() => setSheet(true)}
@@ -133,24 +162,71 @@ export function TopicsScreen() {
           </button>
         </div>
 
-        <p className="mt-3 mb-2 text-[14px] text-muted" aria-live="polite">
+        {/* Subject categories */}
+        <div className="-mx-4 mt-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Subjects">
+          <div className="flex w-max gap-2">
+            <SubjectChip on={!filter.subject} onClick={() => setFilter({ ...filter, subject: '' })} label="All subjects" />
+            {cats
+              .filter((c) => filter.paper === 'all' || c.paper === filter.paper)
+              .map((c) => (
+                <SubjectChip
+                  key={`${c.paper}${c.subject}`}
+                  on={filter.subject === c.subject}
+                  onClick={() => setFilter({ ...filter, subject: filter.subject === c.subject ? '' : c.subject })}
+                  label={c.subject}
+                  count={c.count}
+                  paper={c.paper}
+                />
+              ))}
+          </div>
+        </div>
+
+        <p className="mt-2 mb-1 text-[14px] text-muted" aria-live="polite">
           {topics ? `${list.length} of ${topics.length} topics` : 'Loading…'}
         </p>
 
         {topics && list.length === 0 ? (
           <EmptyState title="No topics match" body="Clear the search or filters to see all topics." />
         ) : (
-          <ul className="space-y-2.5">
-            {list.map((t) => (
-              <TopicRow
-                key={t.id}
-                topic={t}
-                progress={progress?.get(t.id) ?? emptyProgress(t.id)}
-                due={engine ? dueState(t.id, engine.due, progress?.get(t.id), engine.today) : null}
-                onOpen={() => navigate(`topics/${t.id}`)}
-              />
-            ))}
-          </ul>
+          sections.map((sec) => {
+            const learned = sec.topics.filter((t) => progress?.get(t.id)?.learnState === 2).length;
+            const scheduled = sec.topics.filter((t) => t.kind === 'topic').length;
+            const key = `${sec.paper}|${sec.subject}`;
+            const isOpen = !closed.has(key) || !!filter.search;
+            return (
+              <section key={key} className="mt-3">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => toggleSection(key)}
+                  className="flex min-h-12 w-full items-center gap-2 rounded-xl px-1 text-left"
+                >
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${sec.paper === 1 ? 'bg-paper1' : 'bg-paper2'}`} aria-hidden="true" />
+                  <span className="flex-1">
+                    <span className="block text-[18px] font-bold text-ink">{sec.subject}</span>
+                    <span className="block text-[13px] text-muted tabular">
+                      Paper {sec.paper === 1 ? 'I' : 'II'} · {sec.topics.length} topic{sec.topics.length === 1 ? '' : 's'}
+                      {scheduled > 0 && ` · ${learned}/${scheduled} learned`}
+                    </span>
+                  </span>
+                  <Icon name="chevronDown" size={20} className={`text-muted transition-transform ${isOpen ? '' : '-rotate-90'}`} />
+                </button>
+                {isOpen && (
+                  <ul className="mt-1 space-y-2.5">
+                    {sec.topics.map((t) => (
+                      <TopicRow
+                        key={t.id}
+                        topic={t}
+                        progress={progress?.get(t.id) ?? emptyProgress(t.id)}
+                        due={engine ? dueState(t.id, engine.due, progress?.get(t.id), engine.today) : null}
+                        onOpen={() => navigate(`topics/${t.id}`)}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })
         )}
       </Screen>
 

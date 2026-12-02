@@ -10,6 +10,8 @@ export type SortKey = 'plan' | 'due' | 'hours' | 'mark';
 export interface TopicFilter {
   search: string;
   paper: PaperFilter;
+  /** Subject category ('' = all). */
+  subject?: string;
   marks: Mark[]; // empty = any
   status: StatusFilter[]; // all must hold
   sort: SortKey;
@@ -66,6 +68,7 @@ export function filterTopics(
   const get = (id: string) => progress.get(id) ?? emptyProgress(id);
   const out = topics.filter((t) => {
     if (f.paper !== 'all' && t.paper !== f.paper) return false;
+    if (f.subject && t.subject !== f.subject) return false;
     const p = get(t.id);
     if (f.marks.length && !f.marks.includes(p.mark)) return false;
     if (!f.status.every((s) => matchesStatus(t, p, s, ctx))) return false;
@@ -88,4 +91,35 @@ export function filterTopics(
     mark: (a, b) => MARK_RANK[get(a.id).mark] - MARK_RANK[get(b.id).mark] || planRank(a) - planRank(b),
   };
   return out.sort(cmp[f.sort]);
+}
+
+export interface SubjectSection {
+  subject: string;
+  paper: 1 | 2;
+  topics: TopicRecord[];
+}
+
+/**
+ * Subject categories in plan order: Paper II subjects first, then Paper I,
+ * each subject placed where its first topic appears in the learn order.
+ */
+export function subjectCategories(topics: TopicRecord[]): { subject: string; paper: 1 | 2; count: number }[] {
+  const first = new Map<string, { subject: string; paper: 1 | 2; rank: number; count: number }>();
+  for (const t of topics) {
+    const key = `${t.paper}|${t.subject}`;
+    const e = first.get(key);
+    if (e) {
+      e.count++;
+      e.rank = Math.min(e.rank, planRank(t));
+    } else first.set(key, { subject: t.subject, paper: t.paper, rank: planRank(t), count: 1 });
+  }
+  return [...first.values()].sort((a, b) => a.rank - b.rank).map(({ subject, paper, count }) => ({ subject, paper, count }));
+}
+
+/** Splits an already filtered and sorted list into subject sections (order of sections = subjectCategories). */
+export function groupBySubject(list: TopicRecord[], all: TopicRecord[]): SubjectSection[] {
+  const order = subjectCategories(all);
+  return order
+    .map((c) => ({ subject: c.subject, paper: c.paper, topics: list.filter((t) => t.subject === c.subject && t.paper === c.paper) }))
+    .filter((s) => s.topics.length > 0);
 }

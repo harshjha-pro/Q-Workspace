@@ -4,13 +4,12 @@ import { AppBar, Card, InfoBox, Screen, SectionTitle, TopLink } from '../compone
 import { Icon, type IconName } from '../components/Icon';
 import { PaperDot, StateCircle, StatusCard } from '../components/Status';
 import { toast } from '../components/Toast';
-import { lastUndo, markOff, onUndoChange, toggleHabit, undoLast, unmarkOff, updateProgress } from '../data/actions';
+import { lastUndo, markOff, onUndoChange, toggleHabit, undoLast, unmarkOff } from '../data/actions';
 import { db } from '../data/db';
 import { useEngine, type EngineState } from '../data/engine';
-import { type PlanItem, type Round } from '../domain/allocate';
+import { type Round } from '../domain/allocate';
 import { formatLong, formatShort, sundayOnOrBefore } from '../domain/dates';
 import { HABITS, streak, type HabitKey } from '../domain/habits';
-import { setLearnState } from '../domain/progress';
 import { phaseStatus } from '../domain/status';
 import {
   clinicTopics,
@@ -18,39 +17,14 @@ import {
   todayList,
   weakTopicsForCloseout,
   weeklyTestScope,
-  type ItemState,
   type TodayItem,
 } from '../domain/today';
 import type { Progress } from '../domain/types';
 import { DEFAULT_FILTER } from '../domain/topicList';
 import { navigate } from '../router';
+import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
 
-const ROUND_LABEL: Record<Round, string> = { learn: 'Learn', r1: 'R1', r2: 'R2', r3: 'R3' };
 
-function nextState(round: Round, s: ItemState): ItemState {
-  if (round !== 'learn') return s === 'done' ? 'todo' : 'done';
-  return s === 'todo' ? 'progress' : s === 'progress' ? 'done' : 'todo';
-}
-
-async function setItemState(item: PlanItem, round: Round, state: ItemState, today: string) {
-  const name = item.name;
-  if (round === 'learn') {
-    const ls = state === 'done' ? 2 : state === 'progress' ? 1 : 0;
-    await updateProgress(item.id, (p) => setLearnState(p, ls, today), `${name}`);
-    toast(state === 'done' ? `Nice. ${shortName(name)} learned.` : state === 'progress' ? `${shortName(name)}: in progress` : `${shortName(name)}: not started`, { undo: true });
-  } else {
-    const key = `${round}On` as 'r1On' | 'r2On' | 'r3On';
-    await updateProgress(item.id, (p: Progress) => ({ ...p, [key]: state === 'done' ? (p[key] ?? today) : null }), name);
-    toast(state === 'done' ? `${ROUND_LABEL[round]} done: ${shortName(name)}` : `${ROUND_LABEL[round]} unticked`, { undo: true });
-  }
-}
-
-function shortName(n: string): string {
-  const s = n.split(/[:(]/)[0].trim();
-  return s.length > 40 ? `${s.slice(0, 38)}…` : s;
-}
-
-const STATE_WORD: Record<ItemState, string> = { todo: 'not started', progress: 'in progress', done: 'done' };
 
 function ItemRow({ row, round, today, progress }: { row: TodayItem; round: Round; today: string; progress?: Progress }) {
   const it = row.item;

@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { AppBar, Card, InfoBox, Screen, SectionTitle } from '../components/Chrome';
 import { Icon } from '../components/Icon';
 import { useEngine, type EngineState } from '../data/engine';
-import { roundOf } from '../domain/allocate';
+import { roundOf, type Round } from '../domain/allocate';
 import { sundaysBetween, testDateForSunday } from '../domain/calendar';
-import { addDays, formatDayMonthYear, formatRange, formatShort } from '../domain/dates';
+import { formatDayMonthYear, formatShort } from '../domain/dates';
 import { completedOn, phaseCompletion, type Gate } from '../domain/status';
-import { planWeeks, weekOf, weekView, weeklyTestNo, type WeekDay } from '../domain/today';
+import { planWeeks, weekOf, weekSummary, weekView, weeklyTestNo, type ItemState } from '../domain/today';
+import type { Progress } from '../domain/types';
+import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
+import { StateCircle } from '../components/Status';
 import { navigate } from '../router';
 
 type Tab = 'overview' | 'weekly' | 'checkpoints';
@@ -135,9 +138,24 @@ function Weekly({ e }: { e: EngineState }) {
   });
   const [paper, setPaper] = useState<1 | 2>(2);
   const w = weekView(e.seed, monday, e.off, e.progress);
+  const sum = weekSummary(w);
   const idx = weeks.indexOf(monday);
   const planned = w.plannedHours[paper];
   const done = w.doneHours[paper];
+  const roundDay = w.days.find((d) => d.pours[1].length || d.pours[2].length);
+  const round = roundOf((roundDay ?? w.days[0]).info.phase.id);
+  const list = sum.topics[paper];
+  const isThisWeek = monday === weekOf(e.today);
+
+  const events: string[] = [];
+  if (sum.studyDays) events.push(`${sum.studyDays} study day${sum.studyDays === 1 ? '' : 's'}`);
+  for (const n of sum.testNos) events.push(`Weekly test ${n}`);
+  if (sum.mocks) events.push(sum.mocks === 1 ? 'Mock' : `${sum.mocks} mocks`);
+  if (sum.restDays) events.push(`${sum.restDays} rest day${sum.restDays === 1 ? '' : 's'}`);
+  if (sum.clinics) events.push('Saturday clinic');
+  if (sum.closeoutDays) events.push(`${sum.closeoutDays} close-out day${sum.closeoutDays === 1 ? '' : 's'}`);
+  events.push(...sum.specialDays);
+  if (sum.finalWeek) events.push('Final week');
 
   return (
     <>
@@ -146,8 +164,10 @@ function Weekly({ e }: { e: EngineState }) {
           <Icon name="chevronLeft" />
         </button>
         <div className="flex h-12 flex-1 flex-col items-center justify-center rounded-xl border border-line bg-white">
-          <span className="text-[16px] font-semibold text-ink tabular">{formatRange(monday, addDays(monday, 6))}</span>
-          <span className="text-[12px] text-muted">Week {idx + 1} of {weeks.length}</span>
+          <span className="text-[17px] font-bold text-ink">
+            Week {idx + 1} <span className="font-normal text-muted">of {weeks.length}</span>
+          </span>
+          <span className="text-[12px] font-semibold text-primary">{isThisWeek ? 'This week' : `Phase ${(roundDay ?? w.days[3]).info.phase.id}`}</span>
         </div>
         <button type="button" aria-label="Next week" disabled={idx >= weeks.length - 1} onClick={() => setMonday(weeks[idx + 1])} className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-white disabled:opacity-40">
           <Icon name="chevronRight" />
@@ -164,15 +184,56 @@ function Weekly({ e }: { e: EngineState }) {
             className={`min-h-11 rounded-lg text-[16px] font-semibold ${paper === p ? 'bg-primary text-white' : 'text-ink'}`}
           >
             Paper {p === 1 ? 'I' : 'II'}
+            <span className={`ml-1.5 text-[13px] font-normal ${paper === p ? 'text-white/80' : 'text-muted'}`}>({sum.topics[p].length})</span>
           </button>
         ))}
       </div>
 
-      <Card className="mt-3 divide-y divide-line overflow-hidden">
-        {w.days.map((d) => (
-          <WeekRow key={d.date} d={d} paper={paper} e={e} />
-        ))}
-      </Card>
+      {events.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {events.map((ev) => (
+            <span key={ev} className="rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-ink ring-1 ring-line">
+              {ev}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <SectionTitle>
+        {round === 'learn' ? 'Topics to learn this week' : `${round.toUpperCase()} revision this week`}
+      </SectionTitle>
+      {list.length === 0 ? (
+        <p className="rounded-2xl bg-white px-4 py-3 text-[15px] text-muted">
+          {sum.finalWeek ? 'Final week: R3 of every topic, spread over the days before Confidence Day (see Today).' : 'No topics for this paper this week.'}
+        </p>
+      ) : (
+        <Card>
+          <ul className="divide-y divide-line">
+            {list.map((t) => {
+              const st = itemStateOf(e.progress.get(t.id), round);
+              const isTopic = !t.id.startsWith('PS-');
+              return (
+                <li key={t.id} className="flex items-center gap-2 py-2 pr-1 pl-4">
+                  <button type="button" disabled={!isTopic} onClick={() => navigate(`topics/${t.id}`)} className="min-w-0 flex-1 py-1 text-left">
+                    <span className={`block text-[16px] leading-snug font-semibold ${st === 'done' ? 'text-muted line-through decoration-1' : 'text-ink'}`}>{shortName(t.name)}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+                      <span>{t.id}</span>
+                      {t.fromEarlier && <span className="rounded bg-field px-1.5 font-semibold">from last week</span>}
+                      {t.continues && <span className="rounded bg-[#fff4e0] px-1.5 font-semibold text-mark-amber-ink">continues next week</span>}
+                    </span>
+                  </button>
+                  <span className="shrink-0 text-[14px] text-muted tabular">{round1(t.hours)} h</span>
+                  <StateCircle
+                    state={st}
+                    label={`${t.name}: ${ROUND_LABEL[round]} ${STATE_WORD[st]}. Tap to change.`}
+                    onClick={() => void setItemState(t, round, nextState(round, st), e.today)}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       {planned > 0 && (
         <div className="mt-3 rounded-2xl bg-info-bg px-4 py-3">
@@ -196,73 +257,10 @@ function Weekly({ e }: { e: EngineState }) {
 
 const round1 = (h: number) => Math.round(h * 10) / 10;
 
-function WeekRow({ d, paper, e }: { d: WeekDay; paper: 1 | 2; e: EngineState }) {
-  const [dow, ...rest] = formatShort(d.date).split(' ');
-  const isToday = d.date === e.today;
-  const pours = d.pours[paper];
-  const round = roundOf(d.info.phase.id);
-  const allDone = pours.length > 0 && pours.every((p) => completedOn(e.progress.get(p.id), round));
-  const highlight = d.info.testNo || d.info.type === 'mock';
-
-  let body: React.ReactNode;
-  if (d.info.type === 'before') body = <span className="text-muted">Plan starts {formatShort(d.info.phase.start)}</span>;
-  else if (d.info.type === 'after') body = <span className="text-muted">Plan complete</span>;
-  else if (d.info.type === 'off') body = <span className="font-semibold text-ok">Rest day{reasonOf(e, d.date)}</span>;
-  else if (d.info.type === 'mock') body = <span className="flex items-center gap-1.5 font-semibold"><Icon name="trophy" size={18} className="text-mark-amber" /> Mock {(d.info.phase.mocks ?? []).indexOf(d.date) + 1}</span>;
-  else if (d.info.type === 'sunday') body = d.info.testNo ? null : <span className="text-muted">Test day</span>;
-  else if (d.info.type === 'final') body = <span>{d.info.label}</span>;
-  else if (d.info.dayKind === 'clinic') body = <span className="font-semibold">Saturday clinic (RED topics)</span>;
-  else if (d.info.dayKind === 'closeout') body = <span className="font-semibold">Close-out: RED, then AMBER{d.info.planDay === d.info.planDays ? ' · exit tests' : ''}</span>;
-  else if (d.info.dayKind === 'special') body = <span className="font-semibold">{d.info.specialName}</span>;
-  else if (d.info.type === 'buffer') body = <span className="text-muted">Buffer day</span>;
-  else
-    body = (
-      <ul>
-        {pours.map((p) => (
-          <li key={p.id}>
-            <button type="button" onClick={() => p.id.startsWith('P') && navigate(`topics/${p.id}`)} className="text-left leading-snug">
-              {shortName(p.name)}
-              {p.continued && <span className="text-muted"> (cont.)</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-    );
-
-  return (
-    <div className={`flex min-h-16 items-center gap-3 px-4 py-2.5 ${highlight ? 'bg-primary-soft' : ''} ${isToday ? 'border-l-4 border-primary' : ''}`}>
-      <div className="w-12 shrink-0">
-        <p className="text-[16px] font-bold text-ink">{dow}</p>
-        <p className="text-[14px] text-ink">{rest.join(' ')}</p>
-      </div>
-      <div className="min-w-0 flex-1 text-[15px] text-ink">
-        {d.info.testNo && (
-          <p className="flex items-center gap-1.5 font-semibold">
-            <Icon name="trophy" size={18} className="text-mark-amber" /> Weekly test {d.info.testNo}
-          </p>
-        )}
-        {body}
-      </div>
-      {pours.length > 0 && (
-        <span
-          role="img"
-          aria-label={allDone ? 'All done' : 'Not all done'}
-          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${allDone ? 'bg-ok text-white' : 'border-2 border-faint'}`}
-        >
-          {allDone && <Icon name="check" size={16} strokeWidth={3} />}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function reasonOf(e: EngineState, date: string): string {
-  const r = e.offDays.find((o) => o.date === date)?.reason;
-  return r ? `: ${r}` : '';
-}
-
-function shortName(n: string): string {
-  return n.split(/[:(]/)[0].trim();
+function itemStateOf(p: Progress | undefined, round: Round): ItemState {
+  if (completedOn(p, round)) return 'done';
+  if (round === 'learn' && p?.learnState === 1) return 'progress';
+  return 'todo';
 }
 
 // ---------- Checkpoints ----------
