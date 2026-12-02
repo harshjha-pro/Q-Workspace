@@ -1,15 +1,12 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { AppBar, Card, InfoBox, Screen, SectionTitle, TopLink } from '../components/Chrome';
 import { Icon, type IconName } from '../components/Icon';
-import { PaperDot, StateCircle, StatusCard } from '../components/Status';
+import { PaperDot, StateCircle } from '../components/Status';
 import { toast } from '../components/Toast';
-import { lastUndo, markOff, onUndoChange, toggleHabit, undoLast, unmarkOff } from '../data/actions';
-import { db } from '../data/db';
+import { lastUndo, markOff, onUndoChange, undoLast, unmarkOff } from '../data/actions';
 import { useEngine, type EngineState } from '../data/engine';
 import { type Round } from '../domain/allocate';
 import { formatLong, formatShort } from '../domain/dates';
-import { HABITS, streak, type HabitKey } from '../domain/habits';
 import { phaseStatus } from '../domain/status';
 import {
   clinicTopics,
@@ -92,50 +89,6 @@ function DayCard({ icon, title, children, tone = 'info' }: { icon: IconName; tit
   );
 }
 
-const HABIT_ICON: Record<HabitKey, IconName> = { CA: 'newspaper', RECALL: 'brain', MCQ: 'listCheck' };
-
-function Habits({ e }: { e: EngineState }) {
-  const rows = useLiveQuery(() => db.habits.toArray(), []);
-  if (!rows) return null;
-  const doneToday = new Set(rows.filter((r) => r.date === e.today && r.done).map((r) => r.key));
-  return (
-    <>
-      <SectionTitle right={<span className="text-[16px] font-semibold text-ink tabular">{doneToday.size} / 3</span>}>Daily Habits</SectionTitle>
-      <div className="grid grid-cols-3 gap-2">
-        {HABITS.map((h) => {
-          const on = doneToday.has(h.key);
-          const days = new Set(rows.filter((r) => r.key === h.key && r.done).map((r) => r.date));
-          const n = streak(days, e.today, e.off);
-          return (
-            <button
-              key={h.key}
-              type="button"
-              aria-pressed={on}
-              aria-label={`${h.label}: ${on ? 'done today' : 'not done'}. ${n}-day streak.`}
-              onClick={async () => {
-                const done = await toggleHabit(e.today, h.key);
-                if (done) toast(`${h.label} done`, { undo: true });
-              }}
-              className="flex flex-col items-center gap-1 rounded-2xl py-2 active:bg-field"
-            >
-              <span className={`relative grid h-14 w-14 place-items-center rounded-full ${on ? 'bg-ok text-white' : 'border-2 border-faint bg-white text-muted'}`}>
-                <Icon name={HABIT_ICON[h.key]} size={26} />
-                {on && (
-                  <span className="absolute -right-0.5 -bottom-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-white bg-ok text-white">
-                    <Icon name="check" size={11} strokeWidth={4} />
-                  </span>
-                )}
-              </span>
-              <span className="text-[13px] leading-tight font-semibold text-ink">{h.label}</span>
-              <span className="text-[12px] text-muted tabular">{n > 0 ? `${n}-day streak` : 'No streak yet'}</span>
-            </button>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
 function UndoButton() {
   const [, setN] = useState(0);
   useEffect(() => onUndoChange(() => setN((n) => n + 1)), []);
@@ -200,16 +153,6 @@ function TodayBody({ e }: { e: EngineState }) {
         <p className="text-[15px] text-ink">
           Phase {phase.id} · {phase.name} · <span className="font-semibold">{day.label}</span>
         </p>
-      </div>
-
-      <div className="mt-3">
-        {status ? (
-          <StatusCard kind={status.status} margin={status.margin} buffer={status.buffer} onClick={() => navigate('status')} />
-        ) : day.type === 'final' ? (
-          <DayCard icon="flag" title="Final week" tone="ok">
-            No pace to track now: work through the checklist and rest well.
-          </DayCard>
-        ) : null}
       </div>
 
       {/* Special days */}
@@ -280,7 +223,6 @@ function TodayBody({ e }: { e: EngineState }) {
       )}
       {day.type === 'after' && <InfoBox icon="star">The plan is complete. All the best for the exam.</InfoBox>}
 
-      <Habits e={e} />
 
       {firstOpen && (
         <button
