@@ -18,6 +18,7 @@ import {
 import type { Progress } from '../domain/types';
 import { DEFAULT_FILTER } from '../domain/topicList';
 import { navigate } from '../router';
+import { PROFILE } from '../profile';
 import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
 
 
@@ -144,7 +145,24 @@ function TodayBody({ e }: { e: EngineState }) {
 
   return (
     <>
-      <p className="flex items-center gap-2 text-[19px] font-semibold text-ink">
+      <section aria-label="Profile" className="flex items-center gap-4 rounded-2xl bg-gradient-to-br from-navy to-primary px-4 py-4 text-white shadow-[0_2px_8px_rgba(16,40,80,0.18)]">
+        <img
+          src={PROFILE.photo}
+          alt={PROFILE.name}
+          width={72}
+          height={72}
+          className="h-[72px] w-[72px] shrink-0 rounded-full border-[3px] border-white/90 object-cover"
+        />
+        <div className="min-w-0">
+          <p className="text-[13px] text-white/80">{greeting()}</p>
+          <p className="text-[21px] leading-tight font-bold">{PROFILE.name}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-[14px] font-semibold text-white/90">
+            <Icon name="flag" size={15} fill="currentColor" /> Goal: {PROFILE.goal}
+          </p>
+        </div>
+      </section>
+
+      <p className="mt-4 flex items-center gap-2 text-[19px] font-semibold text-ink">
         <Icon name="calendar" size={22} className="text-primary" />
         {formatLong(today)}
       </p>
@@ -269,4 +287,9 @@ function CloseoutCard({ e, title, name }: { e: EngineState; title: string; name:
       )}
     </DayCard>
   );
+}
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }

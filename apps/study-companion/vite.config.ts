@@ -38,7 +38,7 @@ export default defineConfig({
       },
       workbox: {
         // App shell, the seed (bundled into JS) and all static assets are precached.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,ico,json,webmanifest}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
       },
