@@ -3,9 +3,9 @@ import { AppBar, Card, InfoBox, Screen, SectionTitle } from '../components/Chrom
 import { Icon } from '../components/Icon';
 import { useEngine, type EngineState } from '../data/engine';
 import { roundOf, type Round } from '../domain/allocate';
-import { formatDayMonthYear, formatMonth, formatShort } from '../domain/dates';
+import { dayOfWeek, formatDayMonthYear, formatMonth, formatShort } from '../domain/dates';
 import { completedOn, phaseCompletion, type Gate } from '../domain/status';
-import { monthOf, monthView, planMonths, planWeeks, weekOf, weekSummary, weekView, type ItemState } from '../domain/today';
+import { monthOf, monthView, planMonths, planWeeks, weekOf, weekSummary, weekView, type ItemState, type WeekDay } from '../domain/today';
 import type { Progress } from '../domain/types';
 import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
 import { StateCircle } from '../components/Status';
@@ -185,6 +185,8 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
         ))}
       </div>
 
+      {!isWeek && <MonthCalendar e={e} days={w.days} paper={paper} />}
+
       {events.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {events.map((ev) => (
@@ -252,6 +254,145 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
 }
 
 const round1 = (h: number) => Math.round(h * 10) / 10;
+
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+type CellKind = 'study' | 'sunday' | 'off' | 'special' | 'mock' | 'outside' | 'final';
+
+function cellKind(d: WeekDay): CellKind {
+  const t = d.info.type;
+  if (t === 'before' || t === 'after') return 'outside';
+  if (t === 'off') return 'off';
+  if (t === 'mock') return 'mock';
+  if (t === 'sunday') return 'sunday';
+  if (t === 'final') return 'final';
+  if (d.info.dayKind && d.info.dayKind !== 'study') return 'special';
+  return 'study';
+}
+
+const CELL_STYLE: Record<CellKind, string> = {
+  study: 'bg-white text-ink',
+  sunday: 'bg-field text-muted',
+  off: 'bg-ok-bg text-ok',
+  special: 'bg-[#f1e8fb] text-star',
+  mock: 'bg-[#fff4e0] text-mark-amber-ink',
+  outside: 'bg-transparent text-faint',
+  final: 'bg-primary-soft text-primary',
+};
+
+const CELL_WORD: Record<CellKind, string> = {
+  study: 'Study day',
+  sunday: 'Sunday',
+  off: 'Rest day',
+  special: 'Clinic / special day',
+  mock: 'Mock',
+  outside: 'Outside the plan',
+  final: 'Final week',
+};
+
+/** Month grid (Mon–Sun). Each study day shows a dot: green when all its planned topics for the paper are done. */
+function MonthCalendar({ e, days, paper }: { e: EngineState; days: WeekDay[]; paper: 1 | 2 }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const lead = (dayOfWeek(days[0].date) + 6) % 7;
+  const sel = days.find((d) => d.date === selected) ?? null;
+
+  const doneState = (d: WeekDay): 'none' | 'open' | 'done' => {
+    const pours = d.pours[paper];
+    if (!pours.length) return 'none';
+    const round = roundOf(d.info.phase.id);
+    return pours.every((p) => completedOn(e.progress.get(p.id), round)) ? 'done' : 'open';
+  };
+
+  return (
+    <Card className="mt-3 px-2 pt-2 pb-3">
+      <div className="grid grid-cols-7 text-center text-[12px] font-semibold text-muted" aria-hidden="true">
+        {DOW.map((d) => (
+          <span key={d} className="py-1">
+            {d}
+          </span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1" role="grid" aria-label="Month calendar">
+        {Array.from({ length: lead }, (_, i) => (
+          <span key={`lead${i}`} />
+        ))}
+        {days.map((d) => {
+          const k = cellKind(d);
+          const ds = doneState(d);
+          const isToday = d.date === e.today;
+          const isSel = d.date === selected;
+          const dayNo = Number(d.date.slice(8));
+          return (
+            <button
+              key={d.date}
+              type="button"
+              role="gridcell"
+              aria-selected={isSel}
+              aria-label={`${formatShort(d.date)}: ${CELL_WORD[k]}${d.info.planDay && k === 'study' ? `, plan day ${d.info.planDay}` : ''}${ds === 'done' ? ', all done' : ds === 'open' ? ', topics planned' : ''}`}
+              onClick={() => setSelected(isSel ? null : d.date)}
+              className={`relative flex h-11 flex-col items-center justify-center rounded-lg text-[15px] font-semibold tabular ${CELL_STYLE[k]} ${
+                isSel ? 'ring-2 ring-primary' : isToday ? 'ring-2 ring-mark-none' : k === 'study' ? 'ring-1 ring-line' : ''
+              }`}
+            >
+              {dayNo}
+              {ds !== 'none' && (
+                <span className={`absolute bottom-1 h-1.5 w-1.5 rounded-full ${ds === 'done' ? 'bg-ok' : 'bg-faint'}`} aria-hidden="true" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 px-1 text-[12px] text-muted">
+        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded ring-2 ring-mark-none" /> Today</span>
+        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-ok" /> Done</span>
+        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-ok-bg" /> Rest</span>
+        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-[#f1e8fb]" /> Clinic / special</span>
+        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-[#fff4e0]" /> Mock</span>
+        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-field" /> Sunday</span>
+      </div>
+
+      {sel && (
+        <div className="mt-3 rounded-xl bg-page px-3 py-2.5">
+          <p className="text-[15px] font-bold text-ink">
+            {formatShort(sel.date)} · {sel.info.label}
+          </p>
+          {sel.info.specialName && <p className="text-[14px] text-star">{sel.info.specialName}</p>}
+          {([2, 1] as const).map((p) =>
+            sel.pours[p].length ? (
+              <div key={p} className="mt-1.5">
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
+                  <span className={`h-2 w-2 rounded-full ${p === 1 ? 'bg-paper1' : 'bg-paper2'}`} /> Paper {p === 1 ? 'I' : 'II'}
+                </p>
+                <ul>
+                  {sel.pours[p].map((x) => {
+                    const done = !!completedOn(e.progress.get(x.id), roundOf(sel.info.phase.id));
+                    return (
+                      <li key={x.id}>
+                        <button
+                          type="button"
+                          onClick={() => !x.id.startsWith('PS-') && navigate(`topics/${x.id}`)}
+                          className="flex min-h-9 w-full items-center gap-2 text-left text-[14px]"
+                        >
+                          <span className={`flex-1 ${done ? 'text-muted line-through' : 'text-ink'}`}>
+                            {shortName(x.name)}
+                            {x.continued && <span className="text-muted"> (cont.)</span>}
+                          </span>
+                          <span className="text-muted tabular">{round1(x.hours)} h</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null,
+          )}
+          {!sel.pours[1].length && !sel.pours[2].length && <p className="mt-1 text-[14px] text-muted">No topics planned on this day.</p>}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 function itemStateOf(p: Progress | undefined, round: Round): ItemState {
   if (completedOn(p, round)) return 'done';
