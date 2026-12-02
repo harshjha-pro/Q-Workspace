@@ -16,6 +16,39 @@ export interface PlanOverride {
   revise?: Record<string, Partial<Record<PaperKey, string[]>>>;
   /** Tags per topic id; replaces the seed's tags for that topic. */
   tags?: Record<string, string[]>;
+  /** Edited details per topic id (name, hours, subject). */
+  topics?: Record<string, TopicEdit>;
+}
+
+export interface TopicEdit {
+  name?: string;
+  hours?: number;
+  subject?: string;
+}
+
+/** Checks a topic edit; returns messages, empty when valid. */
+export function validateTopicEdit(e: TopicEdit): string[] {
+  const out: string[] = [];
+  if (e.name !== undefined && !e.name.trim()) out.push('Name cannot be empty');
+  if (e.hours !== undefined && !(e.hours >= 0.5 && e.hours <= 100)) out.push('Hours must be between 0.5 and 100');
+  if (e.subject !== undefined && !e.subject.trim()) out.push('Subject cannot be empty');
+  return out;
+}
+
+/** Applies your detail edits to one topic (used for both the plan and the topic list). */
+export function editedTopic<T extends { id: string; name: string; hours: number; subject: string; tags?: string[] }>(t: T, ov: PlanOverride | null | undefined): T {
+  if (!ov) return t;
+  const e = ov.topics?.[t.id];
+  const tags = ov.tags?.[t.id];
+  if (!e && !tags) return t;
+  const ok = e && validateTopicEdit(e).length === 0 ? e : undefined;
+  return {
+    ...t,
+    ...(ok?.name !== undefined ? { name: ok.name.trim() } : {}),
+    ...(ok?.hours !== undefined ? { hours: ok.hours } : {}),
+    ...(ok?.subject !== undefined ? { subject: ok.subject.trim() } : {}),
+    ...(tags ? { tags } : {}),
+  };
 }
 
 export const TAG_OPTIONS = ['Theory', 'Practical', 'Conceptual', 'Factual'] as const;
@@ -44,7 +77,7 @@ export function applyOverride(seed: Seed, ov: PlanOverride | null | undefined): 
     }
     byPhase[ph] = next;
   }
-  const topics = ov.tags ? seed.topics.map((t) => (ov.tags![t.id] ? { ...t, tags: ov.tags![t.id] } : t)) : seed.topics;
+  const topics = ov.tags || ov.topics ? seed.topics.map((t) => editedTopic(t, ov)) : seed.topics;
   return { ...seed, order: { ...seed.order, learn, byPhase }, topics };
 }
 
@@ -126,14 +159,29 @@ export function startDateOf(seed: Seed, phase: Phase, paper: 1 | 2, id: string, 
   return d ? nthStudyDay(phase.start, d, off) : null;
 }
 
-/** Ids whose position differs from the seed (for "moved" badges and reset). */
+/** Ids moved from their seed position or with edited details (for badges and reset). */
 export function movedTopics(seed: Seed, ov: PlanOverride | null | undefined): Set<string> {
   const out = new Set<string>();
   if (!ov) return out;
   const diff = (a: string[] | undefined, b: string[]) => a?.forEach((id, i) => id !== b[i] && out.add(id));
+  for (const id of Object.keys(ov.topics ?? {})) out.add(id);
   for (const key of ['paper1', 'paper2'] as const) {
     diff(ov.learn?.[key], seed.order.learn[key]);
     for (const per of Object.values(ov.revise ?? {})) diff(per[key], seed.order.revise[key]);
   }
   return out;
+}
+
+/** Reorders one paper's list in a phase: `id` is placed at `toIndex` (position in that paper's order). */
+export function reorder(order: string[], id: string, toIndex: number): string[] {
+  const rest = order.filter((x) => x !== id);
+  const i = Math.max(0, Math.min(rest.length, toIndex));
+  return [...rest.slice(0, i), id, ...rest.slice(i)];
+}
+
+/** Returns a new override without any edits for one topic (position kept). */
+export function withoutTopicEdits(ov: PlanOverride, id: string): PlanOverride {
+  const { [id]: _a, ...topics } = ov.topics ?? {};
+  const { [id]: _b, ...tags } = ov.tags ?? {};
+  return { ...ov, topics, tags };
 }

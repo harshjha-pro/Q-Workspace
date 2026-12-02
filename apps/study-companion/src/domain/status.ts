@@ -108,10 +108,10 @@ export function creditFor(item: PlanItem, p: Progress | undefined, round: Round,
  * For Phase 1 this equals the spec's "remaining hours ÷ daily capacity".
  */
 export function neededStudyDays(a: Allocation, template: DayKind[], elapsed: number, credited: number): number {
-  const N = template.length;
-  const plannedByNow = a.cumulative[Math.min(elapsed, N)];
+  const N = Math.max(template.length, a.perDay.length);
+  const plannedByNow = a.cumulative[Math.min(elapsed, a.cumulative.length - 1)];
   const raw = Math.max(0, N - elapsed) + (plannedByNow - credited) / a.effectiveCapacity;
-  const fixedAhead = template.slice(Math.min(elapsed, N)).filter((k) => k !== 'study').length;
+  const fixedAhead = template.slice(Math.min(elapsed, template.length)).filter((k) => k !== 'study').length;
   const workLeft = a.totalHours - credited > EPS;
   return Math.max(fixedAhead, workLeft ? raw : Math.min(raw, fixedAhead), 0);
 }
@@ -146,7 +146,7 @@ export function paperStatus(
   let credited = 0;
   for (const it of items) credited += creditFor(it, progress.get(it.id), round, today, allocation, elapsed);
   const neededDays = neededStudyDays(allocation, template, elapsed, credited);
-  const reached = phase.planDays - neededDays;
+  const reached = Math.max(phase.planDays, allocation.perDay.length) - neededDays;
 
   const walkStart = today < phase.start ? phase.start : today;
   const projectedFinish = projectFrom(walkStart, neededDays, off);

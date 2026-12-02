@@ -69,3 +69,36 @@ describe('moving a topic', () => {
     expect(eff.order.learn.paper2).toEqual(seed.order.learn.paper2);
   });
 });
+
+import { editedTopic, reorder, validateTopicEdit, withoutTopicEdits } from '../src/domain/planOverride';
+import { phaseSchedule } from '../src/domain/schedule';
+
+describe('edit screen: topic details, reorder, date-wise list', () => {
+  it('date-wise list for Phase 1, both papers, starts with day-1 topics', () => {
+    const list = phaseSchedule(seed, P1, [2, 1], none);
+    expect(list.slice(0, 2).map((x) => x.id)).toEqual(['P2-1', 'P1-1']);
+    expect(list[0]).toMatchObject({ start: '2026-12-02', finish: '2026-12-03', index: 0 });
+    expect(list.every((x, i) => i === 0 || list[i - 1].start <= x.start)).toBe(true);
+    expect(list).toHaveLength(49 + 27 + 7);
+  });
+  it('reorder places a topic at a position in its paper order', () => {
+    expect(reorder(['a', 'b', 'c', 'd'], 'd', 1)).toEqual(['a', 'd', 'b', 'c']);
+    expect(reorder(['a', 'b', 'c', 'd'], 'a', 9)).toEqual(['b', 'c', 'd', 'a']);
+  });
+  it('editing hours changes the schedule and status; invalid edits are ignored', () => {
+    const ov = { topics: { 'P2-1': { hours: 13, name: 'Book-keeping (full)' } } };
+    const eff = applyOverride(seed, ov);
+    expect(eff.topics.find((t) => t.id === 'P2-1')).toMatchObject({ hours: 13, name: 'Book-keeping (full)' });
+    expect(phaseSchedule(eff, P1, [2], none)[0].finish).toBe('2026-12-05'); // 13 h at 3.5/day → day 4
+    expect(phaseStatus(eff, P1, new Map(), none, '2026-12-02')!.papers[2].projectedFinish).toBe('2027-02-15'); // +7 h = 2 more days
+    expect(validateTopicEdit({ hours: 0 })).toHaveLength(1);
+    expect(applyOverride(seed, { topics: { 'P2-1': { hours: -2 } } }).topics.find((t) => t.id === 'P2-1')?.hours).toBe(6);
+  });
+  it('resetting one topic removes its edits and tags only', () => {
+    const ov = { topics: { 'P2-1': { hours: 9 }, 'P2-2': { hours: 7 } }, tags: { 'P2-1': ['X'] } };
+    const r = withoutTopicEdits(ov, 'P2-1');
+    expect(r.topics).toEqual({ 'P2-2': { hours: 7 } });
+    expect(r.tags).toEqual({});
+    expect(editedTopic({ id: 'P2-2', name: 'n', hours: 5, subject: 's' }, r).hours).toBe(7);
+  });
+});

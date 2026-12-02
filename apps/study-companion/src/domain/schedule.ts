@@ -80,3 +80,42 @@ export function dueState(id: string, due: DueMap, p: Progress | undefined, today
   const on = last ? completedOn(p, last) : null;
   return { round: last ?? 'learn', date: on, tone: 'done', label: on ? `All rounds done · ${formatShort(on)}` : 'Done' };
 }
+
+export interface ScheduledItem {
+  id: string;
+  name: string;
+  paper: 1 | 2;
+  hours: number;
+  subject: string;
+  kind: 'topic' | 'practice';
+  start: ISODate;
+  finish: ISODate;
+  /** Position in its paper's order for this phase (0-based). */
+  index: number;
+}
+
+/** A phase's items for the given papers in date order (start date, then Paper II before Paper I, then order). */
+export function phaseSchedule(seed: Seed, phase: Phase, papers: (1 | 2)[], off: OffSet): ScheduledItem[] {
+  const out: ScheduledItem[] = [];
+  for (const paper of papers) {
+    const items = phaseItems(seed, phase, paper);
+    if (!phase.capacity) {
+      const per = Math.ceil(items.length / Math.max(1, phase.planDays - 1));
+      items.forEach((it, i) => {
+        const d = addDays(phase.start, Math.floor(i / per));
+        out.push({ ...it, start: d, finish: d, index: i });
+      });
+      continue;
+    }
+    const a = allocate(items, capacityOf(phase, paper), dayTemplate(phase));
+    items.forEach((it, i) =>
+      out.push({
+        ...it,
+        start: nthStudyDay(phase.start, a.startDay.get(it.id) ?? 1, off),
+        finish: nthStudyDay(phase.start, a.finishDay.get(it.id) ?? 1, off),
+        index: i,
+      }),
+    );
+  }
+  return out.sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : y.paper - x.paper || x.index - y.index));
+}

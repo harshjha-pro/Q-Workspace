@@ -10,7 +10,12 @@ import type { ISODate, Progress, Seed } from '../domain/types';
 import { db, type OffDay } from './db';
 
 export interface EngineState {
+  /** The effective plan (seed + your edits). */
   seed: Seed;
+  /** The plan as shipped, before your edits. */
+  base: Seed;
+  /** Your edits (moved topics, details, tags). */
+  override: PlanOverride;
   progress: Map<string, Progress>;
   off: Set<ISODate>;
   offDays: OffDay[];
@@ -37,8 +42,8 @@ export function useToday(): ISODate {
   return t;
 }
 
-/** Plan content as a Seed object, read from IndexedDB. */
-export function useSeed(): Seed | undefined {
+/** Plan content read from IndexedDB: the shipped plan, your edits, and the two combined. */
+export function usePlan(): { base: Seed; override: PlanOverride; seed: Seed } | undefined {
   return useLiveQuery(async () => {
     const plan = await db.plan.toCollection().first();
     const topics = await db.topics.toArray();
@@ -52,13 +57,18 @@ export function useSeed(): Seed | undefined {
       order: plan.order,
       topics: topics.map(({ learnOrder: _l, reviseOrder: _r, ...t }) => t),
     };
-    return applyOverride(base, ov);
+    return { base, override: ov ?? {}, seed: applyOverride(base, ov) };
   }, []);
 }
 
 /** Everything the Today and Plan screens need, recomputed live from the database. */
+export function useSeed(): Seed | undefined {
+  return usePlan()?.seed;
+}
+
 export function useEngine(): EngineState | undefined {
-  const seed = useSeed();
+  const plan = usePlan();
+  const seed = plan?.seed;
   const today = useToday();
   const progressRows = useLiveQuery(() => db.progress.toArray(), []);
   const offDays = useLiveQuery(() => db.offDays.orderBy('date').toArray(), []);
@@ -71,6 +81,6 @@ export function useEngine(): EngineState | undefined {
     const status = day.type === 'before' ? phaseStatus(seed, seed.meta.phases[0], progress, off, today) : phaseStatus(seed, day.phase, progress, off, today);
     const gates = checkpoints(seed, seed.meta.phases, day.phase.id, progress, off, today);
     const due = dueDates(seed, off);
-    return { seed, progress, off, offDays, today, day, status, gates, due };
-  }, [seed, progressRows, offDays, today]);
+    return { seed, base: plan!.base, override: plan!.override, progress, off, offDays, today, day, status, gates, due };
+  }, [plan, seed, progressRows, offDays, today]);
 }

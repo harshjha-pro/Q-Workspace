@@ -48,6 +48,7 @@ const TABS: { key: string; label: string; icon: IconName }[] = [
   { key: 'plan', label: 'Plan', icon: 'calendar' },
   { key: 'topics', label: 'Topics', icon: 'book' },
   { key: 'progress', label: 'Progress', icon: 'chart' },
+  { key: 'edit', label: 'Edit', icon: 'pencil' },
 ];
 
 export function TabBar({ active }: { active: string }) {
@@ -56,7 +57,7 @@ export function TabBar({ active }: { active: string }) {
       aria-label="Main"
       className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] border-t border-line bg-white"
     >
-      <ul className="grid h-16 grid-cols-4">
+      <ul className="grid h-16 grid-cols-5">
         {TABS.map((t) => {
           const on = t.key === active;
           return (

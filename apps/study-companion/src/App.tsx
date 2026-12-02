@@ -8,6 +8,7 @@ import { useRoute } from './router';
 import { ClinicScreen } from './screens/Clinic';
 import { MarkDayOffScreen, OffDayLedgerScreen } from './screens/OffDays';
 import { ComingSoon, SettingsScreen } from './screens/Placeholders';
+import { EditScreen } from './screens/Edit';
 import { PlanScreen } from './screens/Plan';
 import { ProgressScreen } from './screens/Progress';
 import { CatchUpScreen, StatusScreen } from './screens/StatusScreens';
@@ -34,6 +35,8 @@ function Routes({ route }: { route: string[] }) {
       return <ClinicScreen date={id ?? ''} />;
     case 'progress':
       return <ProgressScreen tab={id} />;
+    case 'edit':
+      return <EditScreen />;
     case 'settings':
       if (id === 'offdays') return <OffDayLedgerScreen />;
       return <SettingsScreen />;

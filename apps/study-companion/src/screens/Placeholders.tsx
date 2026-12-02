@@ -80,7 +80,7 @@ function LinkRow({ label, to }: { label: string; to: string }) {
 
 function ResetMoves() {
   const ov = useOverride();
-  const moved = !!(ov?.learn || ov?.revise);
+  const moved = !!(ov?.learn || ov?.revise || Object.keys(ov?.topics ?? {}).length);
   const tagged = Object.keys(ov?.tags ?? {}).length;
   if (!moved && !tagged) return null;
   return (
@@ -89,14 +89,14 @@ function ResetMoves() {
         <button
           type="button"
           onClick={async () => {
-            if (!confirm('Put every moved topic back in its original order?')) return;
+            if (!confirm('Undo every move and every edited name, duration and subject?')) return;
             const cur = await getOverride();
             await saveOverride({ tags: cur.tags }, 'Reset moved topics');
-            toast('Moved topics reset to the original plan', { undo: true });
+            toast('Plan edits reset to the original plan', { undo: true });
           }}
           className="flex min-h-13 w-full items-center px-4 py-3 text-left text-[16px] font-semibold text-mark-red"
         >
-          Reset moved topics to the original plan
+          Reset moved and edited topics to the original plan
         </button>
       )}
       {tagged > 0 && (

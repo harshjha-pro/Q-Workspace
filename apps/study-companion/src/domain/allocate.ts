@@ -27,7 +27,7 @@ export interface Pour {
 }
 
 export interface Allocation {
-  /** perDay[d-1] = what is poured on plan day d. */
+  /** perDay[d-1] = what is poured on plan day d (may run past the phase's plan days). */
   perDay: Pour[][];
   /** cumulative[d] = planned hours finished by the end of plan day d; cumulative[0] = 0. */
   cumulative: number[];
@@ -81,9 +81,13 @@ export function allocate(items: PlanItem[], capacity: number, template: DayKind[
   const planDays = template.length;
   const studyIdx = template.map((k, i) => (k === 'study' ? i : -1)).filter((i) => i >= 0);
   const totalHours = items.reduce((s, it) => s + it.hours, 0);
-  // "The last topic may overflow slightly": if the work does not fit, each day takes a little more.
-  const effectiveCapacity = studyIdx.length ? Math.max(capacity, totalHours / studyIdx.length) : capacity;
-
+  // "The last topic may overflow slightly": in revision phases (those with clinic, close-out or
+  // special days) the weighted hours only just exceed the study days, so each day takes a little
+  // more (up to 5%). Otherwise, and beyond that, the plan runs into extra days after the phase's
+  // plan days, so hours you add honestly move the finish.
+  const tolerance = template.some((k) => k !== 'study') ? 1.05 : 1;
+  const fitsWithStretch = studyIdx.length > 0 && totalHours <= studyIdx.length * capacity * tolerance + EPS;
+  const effectiveCapacity = fitsWithStretch ? Math.max(capacity, totalHours / studyIdx.length) : capacity;
   const perDay: Pour[][] = Array.from({ length: planDays }, () => []);
   const startDay = new Map<string, number>();
   const finishDay = new Map<string, number>();
@@ -94,12 +98,13 @@ export function allocate(items: PlanItem[], capacity: number, template: DayKind[
     let left = it.hours;
     while (left > EPS) {
       if (room <= EPS) {
-        if (s < studyIdx.length - 1) {
-          s++;
-          room = effectiveCapacity;
-        } else {
-          room = Infinity; // safety net: pile the rest on the last study day
+        if (s >= studyIdx.length - 1) {
+          // Extra day after the plan days (shown as a buffer day).
+          perDay.push([]);
+          studyIdx.push(perDay.length - 1);
         }
+        s++;
+        room = effectiveCapacity;
       }
       const day = studyIdx[s] ?? planDays - 1;
       const h = Math.min(left, room);
@@ -112,7 +117,7 @@ export function allocate(items: PlanItem[], capacity: number, template: DayKind[
   }
 
   const cumulative = [0];
-  for (let d = 0; d < planDays; d++) cumulative.push(cumulative[d] + perDay[d].reduce((a, p) => a + p.hours, 0));
+  for (let d = 0; d < perDay.length; d++) cumulative.push(cumulative[d] + perDay[d].reduce((a, p) => a + p.hours, 0));
   return { perDay, cumulative, startDay, finishDay, effectiveCapacity, totalHours };
 }
 
