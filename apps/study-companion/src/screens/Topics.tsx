@@ -147,7 +147,7 @@ export function TopicsScreen() {
         </label>
 
         <div className="mt-3 flex items-center gap-2">
-          <Chip on={filter.paper === 'all'} onClick={() => setFilter({ ...filter, paper: 'all' })}>All</Chip>
+          <Chip on={filter.paper === 'all'} onClick={() => setFilter({ ...filter, paper: 'all' })}>Both</Chip>
           <Chip on={filter.paper === 1} onClick={() => setFilter({ ...filter, paper: 1, subject: '' })}>Paper I</Chip>
           <Chip on={filter.paper === 2} onClick={() => setFilter({ ...filter, paper: 2, subject: '' })}>Paper II</Chip>
           <button

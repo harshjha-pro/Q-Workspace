@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { AppBar, Card, InfoBox, Screen, SectionTitle } from '../components/Chrome';
 import { Icon } from '../components/Icon';
 import { useEngine, type EngineState } from '../data/engine';
@@ -8,10 +8,11 @@ import { completedOn, phaseCompletion, type Gate } from '../domain/status';
 import { monthOf, monthView, planMonths, planWeeks, weekOf, weekSummary, weekView, type ItemState, type WeekDay } from '../domain/today';
 import type { Progress } from '../domain/types';
 import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
-import { StateCircle } from '../components/Status';
+import { PaperDot, StateCircle } from '../components/Status';
 import { navigate } from '../router';
 
 type Tab = 'overview' | 'weekly' | 'monthly';
+type PaperChoice = 1 | 2 | 'both';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'weekly', label: 'Weekly' },
@@ -127,15 +128,16 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
   const weeks = isWeek ? planWeeks(e.seed.meta.phases) : planMonths(e.seed.meta.phases);
   const current = isWeek ? weekOf(e.today) : monthOf(e.today);
   const [monday, setMonday] = useState(() => (weeks.includes(current) ? current : weeks[0]));
-  const [paper, setPaper] = useState<1 | 2>(2);
+  const [paper, setPaper] = useState<PaperChoice>('both');
+  const papers: (1 | 2)[] = paper === 'both' ? [2, 1] : [paper];
   const w = isWeek ? weekView(e.seed, monday, e.off, e.progress) : monthView(e.seed, monday, e.off, e.progress);
   const sum = weekSummary(w);
   const idx = weeks.indexOf(monday);
-  const planned = w.plannedHours[paper];
-  const done = w.doneHours[paper];
+  const planned = papers.reduce((n, p) => n + w.plannedHours[p], 0);
+  const done = papers.reduce((n, p) => n + w.doneHours[p], 0);
   const roundDay = w.days.find((d) => d.pours[1].length || d.pours[2].length);
   const round = roundOf((roundDay ?? w.days[0]).info.phase.id);
-  const list = sum.topics[paper];
+  const list = papers.flatMap((p) => sum.topics[p]);
   const isThisWeek = monday === current;
 
   const events: string[] = [];
@@ -170,22 +172,24 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
         </button>
       </div>
 
-      <div role="radiogroup" aria-label="Paper" className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
-        {([1, 2] as const).map((p) => (
+      <div role="radiogroup" aria-label="Paper" className="mt-3 grid grid-cols-3 gap-1 rounded-xl border border-line bg-white p-1">
+        {(['both', 1, 2] as const).map((p) => (
           <button
             key={p}
             role="radio"
             aria-checked={paper === p}
             onClick={() => setPaper(p)}
-            className={`min-h-11 rounded-lg text-[16px] font-semibold ${paper === p ? 'bg-primary text-white' : 'text-ink'}`}
+            className={`min-h-11 rounded-lg text-[15px] font-semibold ${paper === p ? 'bg-primary text-white' : 'text-ink'}`}
           >
-            Paper {p === 1 ? 'I' : 'II'}
-            <span className={`ml-1.5 text-[13px] font-normal ${paper === p ? 'text-white/80' : 'text-muted'}`}>({sum.topics[p].length})</span>
+            {p === 'both' ? 'Both' : `Paper ${p === 1 ? 'I' : 'II'}`}
+            <span className={`ml-1 text-[12px] font-normal ${paper === p ? 'text-white/80' : 'text-muted'}`}>
+              ({p === 'both' ? sum.topics[1].length + sum.topics[2].length : sum.topics[p].length})
+            </span>
           </button>
         ))}
       </div>
 
-      {!isWeek && <MonthCalendar e={e} days={w.days} paper={paper} />}
+      {!isWeek && <MonthCalendar e={e} days={w.days} papers={papers} />}
 
       {events.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -202,16 +206,23 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
       </SectionTitle>
       {list.length === 0 ? (
         <p className="rounded-2xl bg-white px-4 py-3 text-[15px] text-muted">
-          {sum.finalWeek ? 'Final week: R3 of every topic, spread over the days before Confidence Day (see Today).' : `No topics for this paper this ${unit}.`}
+          {sum.finalWeek ? 'Final week: R3 of every topic, spread over the days before Confidence Day (see Today).' : `No topics for ${paper === 'both' ? 'either paper' : 'this paper'} this ${unit}.`}
         </p>
       ) : (
         <Card>
           <ul className="divide-y divide-line">
-            {list.map((t) => {
+            {list.map((t, i) => {
+              const heading = paper === 'both' && (i === 0 || list[i - 1].paper !== t.paper);
               const st = itemStateOf(e.progress.get(t.id), round);
               const isTopic = !t.id.startsWith('PS-');
               return (
-                <li key={t.id} className="flex items-center gap-2 py-2 pr-1 pl-4">
+                <Fragment key={t.id}>
+                {heading && (
+                  <li className="flex items-center gap-2 bg-page px-4 py-1.5 text-[13px] font-bold text-muted">
+                    <PaperDot paper={t.paper} /> Paper {t.paper === 1 ? 'I' : 'II'} · {sum.topics[t.paper].length} topic{sum.topics[t.paper].length === 1 ? '' : 's'}
+                  </li>
+                )}
+                <li className="flex items-center gap-2 py-2 pr-1 pl-4">
                   <button type="button" disabled={!isTopic} onClick={() => navigate(`topics/${t.id}`)} className="min-w-0 flex-1 py-1 text-left">
                     <span className={`block text-[16px] leading-snug font-semibold ${st === 'done' ? 'text-muted line-through decoration-1' : 'text-ink'}`}>{shortName(t.name)}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
@@ -227,6 +238,7 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
                     onClick={() => void setItemState(t, round, nextState(round, st), e.today)}
                   />
                 </li>
+                </Fragment>
               );
             })}
           </ul>
@@ -237,7 +249,7 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
         <div className="mt-3 rounded-2xl bg-info-bg px-4 py-3">
           <p className="flex items-start gap-2 text-[15px] text-ink">
             <Icon name="bulb" size={22} className="shrink-0 text-mark-amber" />
-            Complete about {round1(planned)} hours of Paper {paper === 1 ? 'I' : 'II'} this {unit} to stay on track.
+            Complete about {round1(planned)} hours of {paper === 'both' ? 'both papers' : `Paper ${paper === 1 ? 'I' : 'II'}`} this {unit} to stay on track.
           </p>
           <div className="mt-2 flex items-center gap-3">
             <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuemin={0} aria-valuemax={planned} aria-valuenow={done}>
@@ -290,14 +302,14 @@ const CELL_WORD: Record<CellKind, string> = {
   final: 'Final week',
 };
 
-/** Month grid (Mon–Sun). Each study day shows a dot: green when all its planned topics for the paper are done. */
-function MonthCalendar({ e, days, paper }: { e: EngineState; days: WeekDay[]; paper: 1 | 2 }) {
+/** Month grid (Mon–Sun). Each study day shows a dot: green when all its planned topics for the chosen paper(s) are done. */
+function MonthCalendar({ e, days, papers }: { e: EngineState; days: WeekDay[]; papers: (1 | 2)[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   const lead = (dayOfWeek(days[0].date) + 6) % 7;
   const sel = days.find((d) => d.date === selected) ?? null;
 
   const doneState = (d: WeekDay): 'none' | 'open' | 'done' => {
-    const pours = d.pours[paper];
+    const pours = papers.flatMap((p) => d.pours[p]);
     if (!pours.length) return 'none';
     const round = roundOf(d.info.phase.id);
     return pours.every((p) => completedOn(e.progress.get(p.id), round)) ? 'done' : 'open';
