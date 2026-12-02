@@ -380,6 +380,16 @@ function MonthCalendar({ e, days, paper }: { e: EngineState; days: WeekDay[]; pa
                           </span>
                           <span className="text-muted tabular">{round1(x.hours)} h</span>
                         </button>
+                        {!done && !x.id.startsWith('PS-') && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`topics/${x.id}/move`)}
+                            className="-mt-1 mb-1 min-h-8 text-[13px] font-semibold text-primary"
+                            aria-label={`Move ${x.name} to another date`}
+                          >
+                            Move to another date
+                          </button>
+                        )}
                       </li>
                     );
                   })}

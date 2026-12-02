@@ -2,6 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { AppBar, Card, EmptyState, InfoBox, Screen } from '../components/Chrome';
 import { Icon } from '../components/Icon';
 import { getSetting } from '../data/db';
+import { getOverride, saveOverride } from '../data/actions';
+import { useOverride } from '../data/hooks';
+import { toast } from '../components/Toast';
 import { navigate } from '../router';
 
 export function ComingSoon({ title, milestone, items, back = 'today' }: { title: string; milestone: string; items: string[]; back?: string }) {
@@ -48,6 +51,7 @@ export function SettingsScreen() {
           <LinkRow label="Mark a day off" to="plan/off" />
           <LinkRow label="Status explanation" to="status" />
         </Card>
+        <ResetMoves />
         <div className="mt-4">
           <InfoBox>Editing dates and daily hours, backup and restore, and Plan Admin arrive in M4.</InfoBox>
         </div>
@@ -71,5 +75,44 @@ function LinkRow({ label, to }: { label: string; to: string }) {
       {label}
       <Icon name="chevronRight" size={18} className="text-muted" />
     </button>
+  );
+}
+
+function ResetMoves() {
+  const ov = useOverride();
+  const moved = !!(ov?.learn || ov?.revise);
+  const tagged = Object.keys(ov?.tags ?? {}).length;
+  if (!moved && !tagged) return null;
+  return (
+    <Card className="mt-4 divide-y divide-line">
+      {moved && (
+        <button
+          type="button"
+          onClick={async () => {
+            if (!confirm('Put every moved topic back in its original order?')) return;
+            const cur = await getOverride();
+            await saveOverride({ tags: cur.tags }, 'Reset moved topics');
+            toast('Moved topics reset to the original plan', { undo: true });
+          }}
+          className="flex min-h-13 w-full items-center px-4 py-3 text-left text-[16px] font-semibold text-mark-red"
+        >
+          Reset moved topics to the original plan
+        </button>
+      )}
+      {tagged > 0 && (
+        <button
+          type="button"
+          onClick={async () => {
+            if (!confirm(`Reset tags on ${tagged} topic(s) to the defaults?`)) return;
+            const cur = await getOverride();
+            await saveOverride({ learn: cur.learn, revise: cur.revise }, 'Reset tags');
+            toast('Tags reset to defaults', { undo: true });
+          }}
+          className="flex min-h-13 w-full items-center px-4 py-3 text-left text-[16px] font-semibold text-mark-red"
+        >
+          Reset edited tags ({tagged})
+        </button>
+      )}
+    </Card>
   );
 }

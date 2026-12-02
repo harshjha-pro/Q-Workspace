@@ -64,7 +64,7 @@ export function phaseItems(seed: Seed, phase: Phase, paper: 1 | 2): PlanItem[] {
   const byId = new Map(seed.topics.map((t) => [t.id, t]));
   const round = roundOf(phase.id);
   const weight = round === 'learn' ? 1 : (phase.hoursWeight?.[key] ?? 1);
-  const order = round === 'learn' ? seed.order.learn[key] : seed.order.revise[key];
+  const order = round === 'learn' ? seed.order.learn[key] : (seed.order.byPhase?.[String(phase.id)]?.[key] ?? seed.order.revise[key]);
   const items: PlanItem[] = order
     .map((id) => byId.get(id))
     .filter((t): t is NonNullable<typeof t> => !!t && t.kind === 'topic')

@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { todayISO } from '../domain/dates';
+import { applyOverride, type PlanOverride } from '../domain/planOverride';
 import { dueDates, type DueMap } from '../domain/schedule';
+import { OVERRIDE_KEY } from './actions';
 import { checkpoints, phaseStatus, type Gate, type PhaseStatus } from '../domain/status';
 import { dayInfo, type DayInfo } from '../domain/today';
 import type { ISODate, Progress, Seed } from '../domain/types';
@@ -41,14 +43,16 @@ export function useSeed(): Seed | undefined {
     const plan = await db.plan.toCollection().first();
     const topics = await db.topics.toArray();
     if (!plan) return undefined;
+    const ov = ((await db.settings.get(OVERRIDE_KEY))?.value as PlanOverride | undefined) ?? null;
     const order = (id: string) => [...plan.order.learn.paper1, ...plan.order.learn.paper2].indexOf(id);
     topics.sort((a, b) => a.paper - b.paper || order(a.id) - order(b.id) || a.id.localeCompare(b.id, 'en', { numeric: true }));
-    return {
+    const base: Seed = {
       seedVersion: plan.seedVersion,
       meta: plan.meta,
       order: plan.order,
       topics: topics.map(({ learnOrder: _l, reviseOrder: _r, ...t }) => t),
-    } satisfies Seed;
+    };
+    return applyOverride(base, ov);
   }, []);
 }
 

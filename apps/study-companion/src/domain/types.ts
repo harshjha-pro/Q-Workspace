@@ -13,6 +13,8 @@ export interface SeedTopic {
   name: string;
   hours: number;
   kind: TopicKind;
+  /** Study-type tags (Theory, Practical, Conceptual, Factual, or your own). */
+  tags?: string[];
 }
 
 export interface PracticeSet {
@@ -55,6 +57,8 @@ export interface Seed {
   order: {
     learn: Record<PaperKey, string[]>;
     revise: Record<PaperKey, string[]>;
+    /** Optional per-phase revision order (set when you move a topic in R1, R2 or R3 only). */
+    byPhase?: Record<string, Record<PaperKey, string[]>>;
   };
   topics: SeedTopic[];
 }

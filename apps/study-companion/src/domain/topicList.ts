@@ -12,6 +12,8 @@ export interface TopicFilter {
   paper: PaperFilter;
   /** Subject category ('' = all). */
   subject?: string;
+  /** Tags: a topic matches if it has any of them (empty = any). */
+  tags?: string[];
   marks: Mark[]; // empty = any
   status: StatusFilter[]; // all must hold
   sort: SortKey;
@@ -20,7 +22,7 @@ export interface TopicFilter {
 export const DEFAULT_FILTER: TopicFilter = { search: '', paper: 'all', marks: [], status: [], sort: 'plan' };
 
 export function activeFilterCount(f: TopicFilter): number {
-  return f.marks.length + f.status.length + (f.sort !== 'plan' ? 1 : 0);
+  return f.marks.length + f.status.length + (f.tags?.length ?? 0) + (f.sort !== 'plan' ? 1 : 0);
 }
 
 const MARK_RANK: Record<Mark, number> = { red: 0, amber: 1, green: 2, none: 3 };
@@ -69,11 +71,12 @@ export function filterTopics(
   const out = topics.filter((t) => {
     if (f.paper !== 'all' && t.paper !== f.paper) return false;
     if (f.subject && t.subject !== f.subject) return false;
+    if (f.tags?.length && !f.tags.some((tag) => t.tags?.includes(tag))) return false;
     const p = get(t.id);
     if (f.marks.length && !f.marks.includes(p.mark)) return false;
     if (!f.status.every((s) => matchesStatus(t, p, s, ctx))) return false;
     if (q) {
-      const hay = normalise(`${t.id} ${t.name} ${t.subject} ${t.group}`);
+      const hay = normalise(`${t.id} ${t.name} ${t.subject} ${t.group} ${(t.tags ?? []).join(' ')}`);
       if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
     }
     return true;
@@ -122,4 +125,11 @@ export function groupBySubject(list: TopicRecord[], all: TopicRecord[]): Subject
   return order
     .map((c) => ({ subject: c.subject, paper: c.paper, topics: list.filter((t) => t.subject === c.subject && t.paper === c.paper) }))
     .filter((s) => s.topics.length > 0);
+}
+
+/** Every tag in use, standard ones first, then your own alphabetically. */
+export function allTags(topics: TopicRecord[], standard: readonly string[]): string[] {
+  const used = new Set(topics.flatMap((t) => t.tags ?? []));
+  const custom = [...used].filter((t) => !standard.includes(t)).sort((a, b) => a.localeCompare(b));
+  return [...standard, ...custom];
 }

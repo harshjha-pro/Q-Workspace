@@ -23,7 +23,7 @@ function Routes({ route }: { route: string[] }) {
         return <ComingSoon title="Flowchart Manager" milestone="M4" back={`topics/${id}`} items={['Take or pick a photo', 'Shrunk to 1600 px JPEG', 'Share to WhatsApp']} />;
       if (id && sub === 'voice')
         return <ComingSoon title="Voice Notes" milestone="M4" back={`topics/${id}`} items={['Record up to 10 minutes', 'Play at 1x, 1.25x, 1.5x', 'Share to WhatsApp']} />;
-      if (id) return <TopicDetailScreen id={id} />;
+      if (id) return <TopicDetailScreen key={`${id}/${sub ?? ''}`} id={id} autoMove={sub === 'move'} />;
       return <TopicsScreen />;
     case 'plan':
       if (id === 'off') return <MarkDayOffScreen />;

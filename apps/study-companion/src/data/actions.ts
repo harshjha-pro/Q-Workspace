@@ -1,5 +1,6 @@
 import { todayISO } from '../domain/dates';
 import { emptyProgress } from '../domain/progress';
+import type { PlanOverride } from '../domain/planOverride';
 import type { ISODate, Progress } from '../domain/types';
 import { db, putSetting } from './db';
 
@@ -128,4 +129,20 @@ export async function toggleHabit(date: ISODate, key: 'CA' | 'RECALL' | 'MCQ'): 
 
 export async function setFlag(key: string, value: unknown): Promise<void> {
   await putSetting(key, value);
+}
+
+// ---------- Plan override (moved topics, tags) ----------
+
+export const OVERRIDE_KEY = 'planOverride';
+
+export async function getOverride(): Promise<PlanOverride> {
+  return ((await db.settings.get(OVERRIDE_KEY))?.value as PlanOverride | undefined) ?? {};
+}
+
+/** Saves your plan edits (never touches the seed); undoable. */
+export async function saveOverride(next: PlanOverride, label: string): Promise<void> {
+  const before = await getOverride();
+  await putSetting(OVERRIDE_KEY, next);
+  pushUndo({ label, undo: async () => void (await putSetting(OVERRIDE_KEY, before)) });
+  void requestPersistence();
 }

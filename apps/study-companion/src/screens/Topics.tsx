@@ -6,10 +6,12 @@ import { TopicRow } from '../components/TopicBits';
 import { useEngine } from '../data/engine';
 import { useProgressMap, useTopics } from '../data/hooks';
 import { dueState } from '../domain/schedule';
+import { TAG_OPTIONS } from '../domain/planOverride';
 import { emptyProgress } from '../domain/progress';
 import {
   activeFilterCount,
   DEFAULT_FILTER,
+  allTags,
   filterTopics,
   groupBySubject,
   subjectCategories,
@@ -117,6 +119,7 @@ export function TopicsScreen() {
   );
   const extra = activeFilterCount(filter);
   const cats = useMemo(() => (topics ? subjectCategories(topics) : []), [topics]);
+  const tagList = useMemo(() => (topics ? allTags(topics, TAG_OPTIONS) : [...TAG_OPTIONS]), [topics]);
   const sections = useMemo(() => (topics ? groupBySubject(list, topics) : []), [list, topics]);
   const [closed, setClosed] = useState<Set<string>>(() => new Set(JSON.parse(sessionStorage.getItem('sc-topic-closed') ?? '[]')));
   const toggleSection = (key: string) => {
@@ -138,7 +141,7 @@ export function TopicsScreen() {
             type="search"
             value={filter.search}
             onChange={(e) => setFilter({ ...filter, search: e.target.value })}
-            placeholder={`Search ${topics?.length ?? 78} topics…`}
+            placeholder={`Search ${topics?.length ?? 78} topics or tags…`}
             className="h-12 w-full rounded-2xl bg-field pr-4 pl-11 text-[16px] text-ink placeholder:text-muted focus:bg-white focus:ring-2 focus:ring-mark-none focus:outline-none"
           />
         </label>
@@ -257,6 +260,14 @@ export function TopicsScreen() {
                 <span className={`h-3 w-3 rounded-full ${o.dot}`} aria-hidden="true" />
                 {o.label}
               </span>
+            </Chip>
+          ))}
+        </div>
+        <h3 className="mt-5 mb-2 text-[15px] font-semibold text-muted">Tags</h3>
+        <div className="flex flex-wrap gap-2">
+          {tagList.map((t) => (
+            <Chip key={t} on={!!filter.tags?.includes(t)} onClick={() => setFilter({ ...filter, tags: toggle(filter.tags ?? [], t) })}>
+              {t}
             </Chip>
           ))}
         </div>

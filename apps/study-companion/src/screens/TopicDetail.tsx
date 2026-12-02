@@ -3,6 +3,7 @@ import { AppBar, Card, InfoBox, Screen, SectionTitle } from '../components/Chrom
 import { Icon, type IconName } from '../components/Icon';
 import { DueChip, tickDateLabel, topicMeta } from '../components/TopicBits';
 import { toast } from '../components/Toast';
+import { MoveSheet, TagEditor } from '../components/TopicEdit';
 import { today, updateProgress } from '../data/actions';
 import { useProgress, useTopic } from '../data/hooks';
 import { useEngine } from '../data/engine';
@@ -44,7 +45,7 @@ const MARK_BUTTONS: { v: Mark; label: string; on: string; off: string }[] = [
   { v: 'red', label: 'RED', on: 'bg-mark-red text-white border-mark-red', off: 'text-mark-red border-mark-red' },
 ];
 
-export function TopicDetailScreen({ id }: { id: string }) {
+export function TopicDetailScreen({ id, autoMove = false }: { id: string; autoMove?: boolean }) {
   const topic = useTopic(id);
   const progress = useProgress(id);
 
@@ -61,10 +62,10 @@ export function TopicDetailScreen({ id }: { id: string }) {
       </>
     );
   }
-  return <TopicDetail topic={topic} progress={progress} />;
+  return <TopicDetail topic={topic} progress={progress} autoMove={autoMove} />;
 }
 
-function TopicDetail({ topic, progress }: { topic: TopicRecord; progress: Progress }) {
+function TopicDetail({ topic, progress, autoMove }: { topic: TopicRecord; progress: Progress; autoMove: boolean }) {
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const isHabit = topic.kind === 'habit';
 
@@ -203,6 +204,9 @@ function TopicDetail({ topic, progress }: { topic: TopicRecord; progress: Progre
             </>
           )}
 
+          <SectionTitle>Tags</SectionTitle>
+          <TagEditor topic={topic} />
+
           <SectionTitle>Notes</SectionTitle>
           <NotesBox topicId={topic.id} value={progress.notes} inputRef={notesRef} />
 
@@ -212,7 +216,7 @@ function TopicDetail({ topic, progress }: { topic: TopicRecord; progress: Progre
                 <span>Next Revision</span>
                 <NextRevision topicId={topic.id} progress={progress} />
               </div>
-              <Schedule topicId={topic.id} progress={progress} />
+              <Schedule topic={topic} progress={progress} autoMove={autoMove} />
             </Card>
           )}
         </div>
@@ -295,9 +299,12 @@ const ROUND_ROWS: { key: Round; label: string; on: (p: Progress) => string | nul
 ];
 
 /** Due date of every round from the schedule, against when it was actually done. */
-function Schedule({ topicId, progress }: { topicId: string; progress: Progress }) {
+function Schedule({ topic, progress, autoMove }: { topic: TopicRecord; progress: Progress; autoMove: boolean }) {
+  const topicId = topic.id;
   const e = useEngine();
   const d = e?.due.get(topicId);
+  const firstOpen = ROUND_ROWS.find((r) => !r.on(progress))?.key ?? null;
+  const [moving, setMoving] = useState<Round | null>(autoMove ? firstOpen : null);
   if (!e || !d) return null;
   return (
     <div className="px-4 py-3">
@@ -308,6 +315,7 @@ function Schedule({ topicId, progress }: { topicId: string; progress: Progress }
             <th className="py-1 font-semibold" scope="col">Round</th>
             <th className="py-1 font-semibold" scope="col">Due</th>
             <th className="py-1 font-semibold" scope="col">Done</th>
+            <th className="py-1" scope="col"><span className="sr-only">Move</span></th>
           </tr>
         </thead>
         <tbody>
@@ -320,11 +328,24 @@ function Schedule({ topicId, progress }: { topicId: string; progress: Progress }
                 <td className="py-1.5 text-ink">{r.label}</td>
                 <td className={`py-1.5 font-semibold ${late ? 'text-mark-red' : 'text-ink'}`}>{due ? formatShort(due) : '—'}{late ? ' · overdue' : ''}</td>
                 <td className={`py-1.5 ${on ? 'font-semibold text-ok' : 'text-muted'}`}>{on ? `✓ ${formatShort(on)}` : '—'}</td>
+                <td className="py-0.5 text-right">
+                  {!on && due && (
+                    <button
+                      type="button"
+                      onClick={() => setMoving(r.key)}
+                      aria-label={`Move ${r.label} to another date`}
+                      className="min-h-10 rounded-lg px-2 text-[13px] font-semibold text-primary active:bg-primary-soft"
+                    >
+                      Move
+                    </button>
+                  )}
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {moving && <MoveSheet e={e} topic={topic} round={moving} open onClose={() => setMoving(null)} />}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 {
- "seedVersion": 1,
+ "seedVersion": 2,
  "meta": {
   "title": "RPSC School Lecturer (Commerce) plan",
   "phases": [
@@ -310,7 +310,10 @@
    "subject": "History",
    "name": "1857 Revolt",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-2",
@@ -319,7 +322,10 @@
    "subject": "History",
    "name": "Growth of Nationalism 1858-1919",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-3",
@@ -328,7 +334,10 @@
    "subject": "History",
    "name": "Mass Nationalism 1919-1942",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-4",
@@ -337,7 +346,10 @@
    "subject": "History",
    "name": "Revolutionary activities",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-5",
@@ -346,7 +358,10 @@
    "subject": "History",
    "name": "Towards Freedom and Partition",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-6",
@@ -355,7 +370,11 @@
    "subject": "History",
    "name": "Social and Religious Renaissance",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory",
+    "Factual"
+   ]
   },
   {
    "id": "P1-7",
@@ -364,7 +383,10 @@
    "subject": "History",
    "name": "Prominent leaders (Savarkar, Bankim, Lal-Bal-Pal, Azad, Bhagat Singh, Sukhdev, Bose...)",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-8",
@@ -373,7 +395,10 @@
    "subject": "History",
    "name": "National movement: Gandhi, Nehru, Patel, Azad, Ambedkar",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-9",
@@ -382,7 +407,10 @@
    "subject": "History",
    "name": "Ancient Rajasthan (Kalibangan, Ahar, Ganeshwar, Bairath)",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-10",
@@ -391,7 +419,10 @@
    "subject": "History",
    "name": "Rajasthan 8th-18th century (Pratihars, Chauhans, Mewar, Mughals)",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-11",
@@ -400,7 +431,10 @@
    "subject": "History",
    "name": "Freedom struggle in Rajasthan (1857, Prajamandal, peasant/tribal)",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-12",
@@ -409,7 +443,10 @@
    "subject": "History",
    "name": "Integration of Rajasthan",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-13",
@@ -418,7 +455,10 @@
    "subject": "History",
    "name": "Society and religion of Rajasthan (saints, art, fairs, folk, literature)",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-14",
@@ -427,7 +467,10 @@
    "subject": "Mental Ability",
    "name": "Mental Ability Test",
    "hours": 10,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P1-15",
@@ -436,7 +479,11 @@
    "subject": "Maths",
    "name": "Statistics (secondary level)",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical",
+    "Conceptual"
+   ]
   },
   {
    "id": "P1-16",
@@ -445,7 +492,10 @@
    "subject": "Maths",
    "name": "Mathematics (secondary level)",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P1-17",
@@ -454,7 +504,10 @@
    "subject": "Maths",
    "name": "Mensuration",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P1-18",
@@ -463,7 +516,10 @@
    "subject": "Hindi",
    "name": "Hindi language ability",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P1-19",
@@ -472,7 +528,10 @@
    "subject": "English",
    "name": "General English",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P1-20",
@@ -481,7 +540,10 @@
    "subject": "Current Affairs",
    "name": "Current Affairs - Rajasthan and India",
    "hours": 12,
-   "kind": "habit"
+   "kind": "habit",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-21",
@@ -490,7 +552,10 @@
    "subject": "Current Affairs",
    "name": "Current Affairs - International",
    "hours": 4,
-   "kind": "habit"
+   "kind": "habit",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-22",
@@ -499,7 +564,11 @@
    "subject": "Science",
    "name": "General Science",
    "hours": 12,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual",
+    "Factual"
+   ]
   },
   {
    "id": "P1-23",
@@ -508,7 +577,11 @@
    "subject": "Polity",
    "name": "Indian Polity",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual",
+    "Conceptual"
+   ]
   },
   {
    "id": "P1-24",
@@ -517,7 +590,10 @@
    "subject": "Geography",
    "name": "Geography of Rajasthan",
    "hours": 10,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-25",
@@ -526,7 +602,11 @@
    "subject": "Education",
    "name": "Educational Psychology",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory",
+    "Conceptual"
+   ]
   },
   {
    "id": "P1-26",
@@ -535,7 +615,10 @@
    "subject": "Education",
    "name": "Educational Management",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P1-27",
@@ -544,7 +627,10 @@
    "subject": "Education",
    "name": "Educational Scenario in Rajasthan (SCERT, BSER, IASE, DIET...)",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P1-28",
@@ -553,7 +639,10 @@
    "subject": "Education",
    "name": "NEP 2020 (school education)",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P1-29",
@@ -562,7 +651,10 @@
    "subject": "Education",
    "name": "RTE Act 2009",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-1",
@@ -571,7 +663,11 @@
    "subject": "Accounting",
    "name": "Book-keeping: concepts, conventions, journal, subsidiary books",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual",
+    "Practical"
+   ]
   },
   {
    "id": "P2-2",
@@ -580,7 +676,10 @@
    "subject": "Accounting",
    "name": "Trial Balance, rectification of errors, capital/revenue items",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-3",
@@ -589,7 +688,10 @@
    "subject": "Accounting",
    "name": "Final Accounts (non-corporate)",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-4",
@@ -598,7 +700,10 @@
    "subject": "Accounting",
    "name": "Partnership Accounts (general, admission, retirement/death, dissolution)",
    "hours": 10,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-5",
@@ -607,7 +712,10 @@
    "subject": "Accounting",
    "name": "Company Accounts (issue/redemption of shares, debentures)",
    "hours": 8,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-6",
@@ -616,7 +724,10 @@
    "subject": "Accounting",
    "name": "Applications of computers in accounting",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-7",
@@ -625,7 +736,11 @@
    "subject": "Accounting",
    "name": "Analysis of financial statements: tools",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical",
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-8",
@@ -634,7 +749,10 @@
    "subject": "Business Studies",
    "name": "Business: concept, classification, PSU/private, e-business",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-9",
@@ -643,7 +761,10 @@
    "subject": "Management",
    "name": "Management: nature, principles, functions (POSDC)",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-10",
@@ -652,7 +773,10 @@
    "subject": "Management",
    "name": "Marketing: functions, philosophies, marketing mix",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-11",
@@ -661,7 +785,11 @@
    "subject": "Management",
    "name": "Financial Management: decisions, capital structure",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual",
+    "Practical"
+   ]
   },
   {
    "id": "P2-12",
@@ -670,7 +798,10 @@
    "subject": "Economics",
    "name": "Statistics for Economics: central tendency, dispersion, index numbers",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-13",
@@ -679,7 +810,10 @@
    "subject": "Economics",
    "name": "Economic development, sustainable/rural development, HDI",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-14",
@@ -688,7 +822,11 @@
    "subject": "Economics",
    "name": "Unemployment: types, trends, policies",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual",
+    "Factual"
+   ]
   },
   {
    "id": "P2-15",
@@ -697,7 +835,10 @@
    "subject": "Economics",
    "name": "1991 crisis and economic reforms (LPG)",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-16",
@@ -706,7 +847,10 @@
    "subject": "Accounting",
    "name": "Ratio analysis",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-17",
@@ -715,7 +859,10 @@
    "subject": "Accounting",
    "name": "Cash flow statement",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-18",
@@ -724,7 +871,10 @@
    "subject": "Accounting",
    "name": "Cost accounting: elements of cost",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-19",
@@ -733,7 +883,11 @@
    "subject": "Accounting",
    "name": "Marginal costing and CVP analysis",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical",
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-20",
@@ -742,7 +896,10 @@
    "subject": "Accounting",
    "name": "Auditing: objectives, audit programme",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-21",
@@ -751,7 +908,10 @@
    "subject": "Accounting",
    "name": "Budgeting: types, committee, centre",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-22",
@@ -760,7 +920,10 @@
    "subject": "Law",
    "name": "Indian Contract Act 1872 (s.1-36, 56)",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-23",
@@ -769,7 +932,10 @@
    "subject": "Law",
    "name": "Consumer Protection Act 2019",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-24",
@@ -778,7 +944,10 @@
    "subject": "Business Studies",
    "name": "Business environment: CSR and ethics",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-25",
@@ -787,7 +956,11 @@
    "subject": "Business Studies",
    "name": "Entrepreneurship (incl. Rajasthan entrepreneurs)",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory",
+    "Factual"
+   ]
   },
   {
    "id": "P2-26",
@@ -796,7 +969,10 @@
    "subject": "Management",
    "name": "HRM: functions, recruitment and selection",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-27",
@@ -805,7 +981,10 @@
    "subject": "Economics",
    "name": "Economic environment",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-28",
@@ -814,7 +993,10 @@
    "subject": "Economics",
    "name": "Indian economy: features and changing dimensions",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-29",
@@ -823,7 +1005,10 @@
    "subject": "Business Studies",
    "name": "Industrialization: Make in India, Startups, MSME, FDI",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-30",
@@ -832,7 +1017,10 @@
    "subject": "Economics",
    "name": "Foreign trade of India",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-31",
@@ -841,7 +1029,11 @@
    "subject": "Economics",
    "name": "National income",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual",
+    "Practical"
+   ]
   },
   {
    "id": "P2-32",
@@ -850,7 +1042,11 @@
    "subject": "Accounting",
    "name": "Management accounting, cost of capital, leverage",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical",
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-33",
@@ -859,7 +1055,10 @@
    "subject": "Accounting",
    "name": "Working capital management",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-34",
@@ -868,7 +1067,10 @@
    "subject": "Statistics",
    "name": "Business statistics: sampling and probability",
    "hours": 6,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Practical"
+   ]
   },
   {
    "id": "P2-35",
@@ -877,7 +1079,10 @@
    "subject": "Management",
    "name": "Indian epics and management (Gita, Arthashastra)",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-36",
@@ -886,7 +1091,10 @@
    "subject": "Research",
    "name": "Business research methods",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-37",
@@ -895,7 +1103,10 @@
    "subject": "Management",
    "name": "Conflict and stress management",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-38",
@@ -904,7 +1115,10 @@
    "subject": "Finance",
    "name": "Capital market: BSE, NSE, SEBI",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-39",
@@ -913,7 +1127,10 @@
    "subject": "Economics",
    "name": "Utility, demand analysis and forecasting",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-40",
@@ -922,7 +1139,11 @@
    "subject": "Economics",
    "name": "Public finance: budget, deficit financing, FRBM",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual",
+    "Factual"
+   ]
   },
   {
    "id": "P2-41",
@@ -931,7 +1152,10 @@
    "subject": "Economics",
    "name": "Indian banking: reforms, net/mobile banking, UPI",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Factual"
+   ]
   },
   {
    "id": "P2-42",
@@ -940,7 +1164,10 @@
    "subject": "Economics",
    "name": "Monetary and fiscal policies",
    "hours": 4,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Conceptual"
+   ]
   },
   {
    "id": "P2-43",
@@ -949,7 +1176,10 @@
    "subject": "Teaching",
    "name": "Classroom communication (verbal/non-verbal)",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-44",
@@ -958,7 +1188,10 @@
    "subject": "Teaching",
    "name": "Teaching models (advance organizer, inquiry, group investigation, non-directive)",
    "hours": 5,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-45",
@@ -967,7 +1200,10 @@
    "subject": "Teaching",
    "name": "Teaching-learning material (TLM)",
    "hours": 3,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-46",
@@ -976,7 +1212,10 @@
    "subject": "Teaching",
    "name": "Cooperative learning",
    "hours": 2,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-47",
@@ -985,7 +1224,10 @@
    "subject": "Teaching",
    "name": "ICT and digital learning",
    "hours": 2,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-48",
@@ -994,7 +1236,10 @@
    "subject": "Teaching",
    "name": "E-learning and virtual classroom",
    "hours": 2,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   },
   {
    "id": "P2-49",
@@ -1003,7 +1248,10 @@
    "subject": "Teaching",
    "name": "Technology integration in teaching and assessment",
    "hours": 2,
-   "kind": "topic"
+   "kind": "topic",
+   "tags": [
+    "Theory"
+   ]
   }
  ]
 }
