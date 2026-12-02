@@ -1,0 +1,82 @@
+import { todayISO } from '../domain/dates';
+import { emptyProgress } from '../domain/progress';
+import type { ISODate, Progress } from '../domain/types';
+import { db, putSetting } from './db';
+
+/**
+ * Writes to user data go through here so every change can be undone and so the
+ * first meaningful action asks the browser for persistent storage.
+ */
+
+interface UndoEntry {
+  label: string;
+  undo: () => Promise<void>;
+}
+
+const undoStack: UndoEntry[] = [];
+const listeners = new Set<() => void>();
+
+export function onUndoChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function lastUndo(): UndoEntry | undefined {
+  return undoStack[undoStack.length - 1];
+}
+
+function pushUndo(entry: UndoEntry) {
+  undoStack.push(entry);
+  if (undoStack.length > 50) undoStack.shift();
+  listeners.forEach((l) => l());
+}
+
+export async function undoLast(): Promise<string | null> {
+  const e = undoStack.pop();
+  listeners.forEach((l) => l());
+  if (!e) return null;
+  await e.undo();
+  return e.label;
+}
+
+let persistAsked = false;
+export async function requestPersistence(): Promise<boolean | null> {
+  if (persistAsked) return null;
+  persistAsked = true;
+  try {
+    if (!navigator.storage?.persist) return null;
+    const already = await navigator.storage.persisted();
+    const granted = already || (await navigator.storage.persist());
+    await putSetting('persistGranted', granted);
+    return granted;
+  } catch {
+    return null;
+  }
+}
+
+export function today(): ISODate {
+  return todayISO();
+}
+
+/** Applies a pure change to a topic's progress, recording an undo step. */
+export async function updateProgress(
+  topicId: string,
+  change: (p: Progress) => Progress,
+  label: string,
+  opts: { undoable?: boolean } = {},
+): Promise<Progress> {
+  const before = (await db.progress.get(topicId)) ?? null;
+  const next = change(before ?? emptyProgress(topicId));
+  await db.progress.put(next);
+  if (opts.undoable !== false) {
+    pushUndo({
+      label,
+      undo: async () => {
+        if (before) await db.progress.put(before);
+        else await db.progress.delete(topicId);
+      },
+    });
+  }
+  void requestPersistence();
+  return next;
+}

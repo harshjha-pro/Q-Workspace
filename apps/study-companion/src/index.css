@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/* Colours sampled from the UI mockups (source of truth). */
+@theme {
+  --color-navy: #1f3c66;
+  --color-primary: #224f92;
+  --color-primary-soft: #e6effb;
+  --color-page: #eef4fb;
+  --color-card: #ffffff;
+  --color-line: #e2e8f0;
+  --color-field: #eff2f6;
+  --color-ink: #17233a;
+  --color-muted: #5b6b80;
+  --color-faint: #c9d1dc;
+
+  --color-ok: #17924d;
+  --color-ok-bg: #e4f6e9;
+  --color-ok-line: #b9e3c6;
+  --color-info-bg: #e5f0fd;
+  --color-note-bg: #fbf6e6;
+
+  --color-mark-green: #3fa64a;
+  --color-mark-amber: #f59e0b;
+  --color-mark-amber-ink: #9a5b00;
+  --color-mark-red: #df3031;
+  --color-mark-none: #2495f9;
+  --color-star: #7e3ac9;
+
+  --color-paper1: #2e7cf6;
+  --color-paper2: #f28c28;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+body {
+  font-size: 16px;
+  margin: 0;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 3px solid #2495f9;
+  outline-offset: 2px;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.animate-sheet {
+  animation: sheet-up 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet {
+    animation: none;
+  }
+}

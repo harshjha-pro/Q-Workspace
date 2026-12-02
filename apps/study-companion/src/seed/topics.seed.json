@@ -1,0 +1,1009 @@
+{
+ "seedVersion": 1,
+ "meta": {
+  "title": "RPSC School Lecturer (Commerce) plan",
+  "phases": [
+   {
+    "id": 1,
+    "name": "First study",
+    "start": "2026-12-02",
+    "end": "2027-02-28",
+    "planDays": 63,
+    "offDayAllowance": 12,
+    "capacity": {
+     "paper1": 3,
+     "paper2": 3.5
+    },
+    "latestFinish": "2027-02-26"
+   },
+   {
+    "id": 2,
+    "name": "Revision 1",
+    "start": "2027-03-01",
+    "end": "2027-04-15",
+    "planDays": 28,
+    "offDayAllowance": 10,
+    "capacity": {
+     "paper1": 2.5,
+     "paper2": 3.5
+    },
+    "hoursWeight": {
+     "paper1": 0.31,
+     "paper2": 0.31
+    },
+    "clinicPlanDays": [
+     6,
+     12,
+     18,
+     24
+    ],
+    "closeoutPlanDays": [
+     25,
+     26,
+     27,
+     28
+    ],
+    "latestFinish": "2027-04-13"
+   },
+   {
+    "id": 3,
+    "name": "Revision 2 + mocks",
+    "start": "2027-04-16",
+    "end": "2027-05-07",
+    "planDays": 16,
+    "offDayAllowance": 2,
+    "capacity": {
+     "paper1": 2,
+     "paper2": 3
+    },
+    "hoursWeight": {
+     "paper1": 0.15,
+     "paper2": 0.18
+    },
+    "specialPlanDays": {
+     "9": "Mock 1 analysis",
+     "15": "Mock 2 analysis",
+     "16": "Repair day"
+    },
+    "mocks": [
+     "2027-04-25",
+     "2027-05-02"
+    ],
+    "latestFinish": "2027-05-06"
+   },
+   {
+    "id": 4,
+    "name": "Revision 3",
+    "start": "2027-05-08",
+    "end": "2027-05-15",
+    "planDays": 8,
+    "offDayAllowance": 0
+   }
+  ],
+  "practiceSets": [
+   {
+    "id": "PS-1",
+    "name": "Indian History MCQs",
+    "hours": 3,
+    "paper": 1,
+    "subject": "Practice"
+   },
+   {
+    "id": "PS-2",
+    "name": "Rajasthan history and culture MCQs",
+    "hours": 3,
+    "paper": 1,
+    "subject": "Practice"
+   },
+   {
+    "id": "PS-3",
+    "name": "Polity",
+    "hours": 3,
+    "paper": 1,
+    "subject": "Practice"
+   },
+   {
+    "id": "PS-4",
+    "name": "General Science",
+    "hours": 3,
+    "paper": 1,
+    "subject": "Practice"
+   },
+   {
+    "id": "PS-5",
+    "name": "Mental Ability",
+    "hours": 3,
+    "paper": 1,
+    "subject": "Practice"
+   },
+   {
+    "id": "PS-6",
+    "name": "Hindi",
+    "hours": 3,
+    "paper": 1,
+    "subject": "Practice"
+   },
+   {
+    "id": "PS-7",
+    "name": "Full Paper I mini-test",
+    "hours": 3,
+    "paper": 1,
+    "subject": "Practice"
+   }
+  ],
+  "studyDays": "Mon-Sat",
+  "testDay": "Sun",
+  "marksPerQuestion": 2,
+  "negativeFraction": "1/3"
+ },
+ "order": {
+  "learn": {
+   "paper1": [
+    "P1-1",
+    "P1-14",
+    "P1-2",
+    "P1-18",
+    "P1-3",
+    "P1-22",
+    "P1-4",
+    "P1-16",
+    "P1-5",
+    "P1-23",
+    "P1-6",
+    "P1-19",
+    "P1-7",
+    "P1-15",
+    "P1-8",
+    "P1-24",
+    "P1-9",
+    "P1-17",
+    "P1-10",
+    "P1-25",
+    "P1-11",
+    "P1-26",
+    "P1-12",
+    "P1-27",
+    "P1-13",
+    "P1-28",
+    "P1-29"
+   ],
+   "paper2": [
+    "P2-1",
+    "P2-2",
+    "P2-3",
+    "P2-8",
+    "P2-9",
+    "P2-4",
+    "P2-10",
+    "P2-5",
+    "P2-11",
+    "P2-6",
+    "P2-7",
+    "P2-12",
+    "P2-13",
+    "P2-14",
+    "P2-15",
+    "P2-16",
+    "P2-17",
+    "P2-18",
+    "P2-19",
+    "P2-20",
+    "P2-21",
+    "P2-22",
+    "P2-23",
+    "P2-24",
+    "P2-25",
+    "P2-26",
+    "P2-27",
+    "P2-28",
+    "P2-29",
+    "P2-30",
+    "P2-31",
+    "P2-32",
+    "P2-33",
+    "P2-34",
+    "P2-35",
+    "P2-36",
+    "P2-37",
+    "P2-38",
+    "P2-39",
+    "P2-40",
+    "P2-41",
+    "P2-42",
+    "P2-43",
+    "P2-44",
+    "P2-45",
+    "P2-46",
+    "P2-47",
+    "P2-48",
+    "P2-49"
+   ]
+  },
+  "revise": {
+   "paper1": [
+    "P1-1",
+    "P1-2",
+    "P1-3",
+    "P1-4",
+    "P1-5",
+    "P1-6",
+    "P1-7",
+    "P1-8",
+    "P1-9",
+    "P1-10",
+    "P1-11",
+    "P1-12",
+    "P1-13",
+    "P1-23",
+    "P1-22",
+    "P1-24",
+    "P1-25",
+    "P1-26",
+    "P1-27",
+    "P1-28",
+    "P1-29",
+    "P1-14",
+    "P1-15",
+    "P1-16",
+    "P1-17",
+    "P1-18",
+    "P1-19"
+   ],
+   "paper2": [
+    "P2-1",
+    "P2-2",
+    "P2-3",
+    "P2-4",
+    "P2-5",
+    "P2-6",
+    "P2-7",
+    "P2-8",
+    "P2-9",
+    "P2-10",
+    "P2-11",
+    "P2-12",
+    "P2-13",
+    "P2-14",
+    "P2-15",
+    "P2-16",
+    "P2-17",
+    "P2-18",
+    "P2-19",
+    "P2-20",
+    "P2-21",
+    "P2-22",
+    "P2-23",
+    "P2-24",
+    "P2-25",
+    "P2-26",
+    "P2-27",
+    "P2-28",
+    "P2-29",
+    "P2-30",
+    "P2-31",
+    "P2-32",
+    "P2-33",
+    "P2-34",
+    "P2-35",
+    "P2-36",
+    "P2-37",
+    "P2-38",
+    "P2-39",
+    "P2-40",
+    "P2-41",
+    "P2-42",
+    "P2-43",
+    "P2-44",
+    "P2-45",
+    "P2-46",
+    "P2-47",
+    "P2-48",
+    "P2-49"
+   ]
+  }
+ },
+ "topics": [
+  {
+   "id": "P1-1",
+   "paper": 1,
+   "group": "History - India & National Movement",
+   "subject": "History",
+   "name": "1857 Revolt",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-2",
+   "paper": 1,
+   "group": "History - India & National Movement",
+   "subject": "History",
+   "name": "Growth of Nationalism 1858-1919",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-3",
+   "paper": 1,
+   "group": "History - India & National Movement",
+   "subject": "History",
+   "name": "Mass Nationalism 1919-1942",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-4",
+   "paper": 1,
+   "group": "History - India & National Movement",
+   "subject": "History",
+   "name": "Revolutionary activities",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-5",
+   "paper": 1,
+   "group": "History - India & National Movement",
+   "subject": "History",
+   "name": "Towards Freedom and Partition",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-6",
+   "paper": 1,
+   "group": "History - India & National Movement",
+   "subject": "History",
+   "name": "Social and Religious Renaissance",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-7",
+   "paper": 1,
+   "group": "History - India & National Movement",
+   "subject": "History",
+   "name": "Prominent leaders (Savarkar, Bankim, Lal-Bal-Pal, Azad, Bhagat Singh, Sukhdev, Bose...)",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-8",
+   "paper": 1,
+   "group": "History - India & National Movement",
+   "subject": "History",
+   "name": "National movement: Gandhi, Nehru, Patel, Azad, Ambedkar",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-9",
+   "paper": 1,
+   "group": "History of Rajasthan",
+   "subject": "History",
+   "name": "Ancient Rajasthan (Kalibangan, Ahar, Ganeshwar, Bairath)",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-10",
+   "paper": 1,
+   "group": "History of Rajasthan",
+   "subject": "History",
+   "name": "Rajasthan 8th-18th century (Pratihars, Chauhans, Mewar, Mughals)",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-11",
+   "paper": 1,
+   "group": "History of Rajasthan",
+   "subject": "History",
+   "name": "Freedom struggle in Rajasthan (1857, Prajamandal, peasant/tribal)",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-12",
+   "paper": 1,
+   "group": "History of Rajasthan",
+   "subject": "History",
+   "name": "Integration of Rajasthan",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-13",
+   "paper": 1,
+   "group": "History of Rajasthan",
+   "subject": "History",
+   "name": "Society and religion of Rajasthan (saints, art, fairs, folk, literature)",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-14",
+   "paper": 1,
+   "group": "Mental Ability & Maths",
+   "subject": "Mental Ability",
+   "name": "Mental Ability Test",
+   "hours": 10,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-15",
+   "paper": 1,
+   "group": "Mental Ability & Maths",
+   "subject": "Maths",
+   "name": "Statistics (secondary level)",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-16",
+   "paper": 1,
+   "group": "Mental Ability & Maths",
+   "subject": "Maths",
+   "name": "Mathematics (secondary level)",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-17",
+   "paper": 1,
+   "group": "Mental Ability & Maths",
+   "subject": "Maths",
+   "name": "Mensuration",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-18",
+   "paper": 1,
+   "group": "Language Ability",
+   "subject": "Hindi",
+   "name": "Hindi language ability",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-19",
+   "paper": 1,
+   "group": "Language Ability",
+   "subject": "English",
+   "name": "General English",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-20",
+   "paper": 1,
+   "group": "Current Affairs",
+   "subject": "Current Affairs",
+   "name": "Current Affairs - Rajasthan and India",
+   "hours": 12,
+   "kind": "habit"
+  },
+  {
+   "id": "P1-21",
+   "paper": 1,
+   "group": "Current Affairs",
+   "subject": "Current Affairs",
+   "name": "Current Affairs - International",
+   "hours": 4,
+   "kind": "habit"
+  },
+  {
+   "id": "P1-22",
+   "paper": 1,
+   "group": "Science, Polity & Geography",
+   "subject": "Science",
+   "name": "General Science",
+   "hours": 12,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-23",
+   "paper": 1,
+   "group": "Science, Polity & Geography",
+   "subject": "Polity",
+   "name": "Indian Polity",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-24",
+   "paper": 1,
+   "group": "Science, Polity & Geography",
+   "subject": "Geography",
+   "name": "Geography of Rajasthan",
+   "hours": 10,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-25",
+   "paper": 1,
+   "group": "Education",
+   "subject": "Education",
+   "name": "Educational Psychology",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-26",
+   "paper": 1,
+   "group": "Education",
+   "subject": "Education",
+   "name": "Educational Management",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-27",
+   "paper": 1,
+   "group": "Education",
+   "subject": "Education",
+   "name": "Educational Scenario in Rajasthan (SCERT, BSER, IASE, DIET...)",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-28",
+   "paper": 1,
+   "group": "Education",
+   "subject": "Education",
+   "name": "NEP 2020 (school education)",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P1-29",
+   "paper": 1,
+   "group": "Education",
+   "subject": "Education",
+   "name": "RTE Act 2009",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-1",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Accounting",
+   "name": "Book-keeping: concepts, conventions, journal, subsidiary books",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-2",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Accounting",
+   "name": "Trial Balance, rectification of errors, capital/revenue items",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-3",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Accounting",
+   "name": "Final Accounts (non-corporate)",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-4",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Accounting",
+   "name": "Partnership Accounts (general, admission, retirement/death, dissolution)",
+   "hours": 10,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-5",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Accounting",
+   "name": "Company Accounts (issue/redemption of shares, debentures)",
+   "hours": 8,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-6",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Accounting",
+   "name": "Applications of computers in accounting",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-7",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Accounting",
+   "name": "Analysis of financial statements: tools",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-8",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Business Studies",
+   "name": "Business: concept, classification, PSU/private, e-business",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-9",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Management",
+   "name": "Management: nature, principles, functions (POSDC)",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-10",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Management",
+   "name": "Marketing: functions, philosophies, marketing mix",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-11",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Management",
+   "name": "Financial Management: decisions, capital structure",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-12",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Economics",
+   "name": "Statistics for Economics: central tendency, dispersion, index numbers",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-13",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Economics",
+   "name": "Economic development, sustainable/rural development, HDI",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-14",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Economics",
+   "name": "Unemployment: types, trends, policies",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-15",
+   "paper": 2,
+   "group": "Part I",
+   "subject": "Economics",
+   "name": "1991 crisis and economic reforms (LPG)",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-16",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Accounting",
+   "name": "Ratio analysis",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-17",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Accounting",
+   "name": "Cash flow statement",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-18",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Accounting",
+   "name": "Cost accounting: elements of cost",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-19",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Accounting",
+   "name": "Marginal costing and CVP analysis",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-20",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Accounting",
+   "name": "Auditing: objectives, audit programme",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-21",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Accounting",
+   "name": "Budgeting: types, committee, centre",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-22",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Law",
+   "name": "Indian Contract Act 1872 (s.1-36, 56)",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-23",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Law",
+   "name": "Consumer Protection Act 2019",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-24",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Business Studies",
+   "name": "Business environment: CSR and ethics",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-25",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Business Studies",
+   "name": "Entrepreneurship (incl. Rajasthan entrepreneurs)",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-26",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Management",
+   "name": "HRM: functions, recruitment and selection",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-27",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Economics",
+   "name": "Economic environment",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-28",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Economics",
+   "name": "Indian economy: features and changing dimensions",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-29",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Business Studies",
+   "name": "Industrialization: Make in India, Startups, MSME, FDI",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-30",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Economics",
+   "name": "Foreign trade of India",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-31",
+   "paper": 2,
+   "group": "Part II",
+   "subject": "Economics",
+   "name": "National income",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-32",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Accounting",
+   "name": "Management accounting, cost of capital, leverage",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-33",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Accounting",
+   "name": "Working capital management",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-34",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Statistics",
+   "name": "Business statistics: sampling and probability",
+   "hours": 6,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-35",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Management",
+   "name": "Indian epics and management (Gita, Arthashastra)",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-36",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Research",
+   "name": "Business research methods",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-37",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Management",
+   "name": "Conflict and stress management",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-38",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Finance",
+   "name": "Capital market: BSE, NSE, SEBI",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-39",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Economics",
+   "name": "Utility, demand analysis and forecasting",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-40",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Economics",
+   "name": "Public finance: budget, deficit financing, FRBM",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-41",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Economics",
+   "name": "Indian banking: reforms, net/mobile banking, UPI",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-42",
+   "paper": 2,
+   "group": "Part III",
+   "subject": "Economics",
+   "name": "Monetary and fiscal policies",
+   "hours": 4,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-43",
+   "paper": 2,
+   "group": "Part IV",
+   "subject": "Teaching",
+   "name": "Classroom communication (verbal/non-verbal)",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-44",
+   "paper": 2,
+   "group": "Part IV",
+   "subject": "Teaching",
+   "name": "Teaching models (advance organizer, inquiry, group investigation, non-directive)",
+   "hours": 5,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-45",
+   "paper": 2,
+   "group": "Part IV",
+   "subject": "Teaching",
+   "name": "Teaching-learning material (TLM)",
+   "hours": 3,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-46",
+   "paper": 2,
+   "group": "Part IV",
+   "subject": "Teaching",
+   "name": "Cooperative learning",
+   "hours": 2,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-47",
+   "paper": 2,
+   "group": "Part IV",
+   "subject": "Teaching",
+   "name": "ICT and digital learning",
+   "hours": 2,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-48",
+   "paper": 2,
+   "group": "Part IV",
+   "subject": "Teaching",
+   "name": "E-learning and virtual classroom",
+   "hours": 2,
+   "kind": "topic"
+  },
+  {
+   "id": "P2-49",
+   "paper": 2,
+   "group": "Part IV",
+   "subject": "Teaching",
+   "name": "Technology integration in teaching and assessment",
+   "hours": 2,
+   "kind": "topic"
+  }
+ ]
+}
