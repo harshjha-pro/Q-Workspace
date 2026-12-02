@@ -102,3 +102,11 @@ export function formatRange(a: ISODate, b: ISODate): string {
       : formatDayMonthYear(a);
   return `${left} – ${formatDayMonthYear(b)}`;
 }
+
+/** "December 2026" */
+export function formatMonth(date: ISODate): string {
+  const d = toUTC(date);
+  return `${MONTH_LONG[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;

@@ -3,24 +3,24 @@ import { AppBar, Card, InfoBox, Screen, SectionTitle } from '../components/Chrom
 import { Icon } from '../components/Icon';
 import { useEngine, type EngineState } from '../data/engine';
 import { roundOf, type Round } from '../domain/allocate';
-import { formatDayMonthYear, formatShort } from '../domain/dates';
+import { formatDayMonthYear, formatMonth, formatShort } from '../domain/dates';
 import { completedOn, phaseCompletion, type Gate } from '../domain/status';
-import { planWeeks, weekOf, weekSummary, weekView, type ItemState } from '../domain/today';
+import { monthOf, monthView, planMonths, planWeeks, weekOf, weekSummary, weekView, type ItemState } from '../domain/today';
 import type { Progress } from '../domain/types';
 import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
 import { StateCircle } from '../components/Status';
 import { navigate } from '../router';
 
-type Tab = 'overview' | 'weekly' | 'checkpoints';
+type Tab = 'overview' | 'weekly' | 'monthly';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'weekly', label: 'Weekly' },
-  { key: 'checkpoints', label: 'Checkpoints' },
+  { key: 'monthly', label: 'Monthly' },
 ];
 
 export function PlanScreen({ tab }: { tab?: string }) {
   const e = useEngine();
-  const active: Tab = tab === 'weekly' || tab === 'checkpoints' ? tab : 'overview';
+  const active: Tab = tab === 'weekly' || tab === 'monthly' ? tab : 'overview';
   return (
     <>
       <AppBar title="Plan" back="today" action={{ icon: 'calendar', label: 'Mark a day off', onClick: () => navigate('plan/off') }} />
@@ -39,8 +39,8 @@ export function PlanScreen({ tab }: { tab?: string }) {
       </div>
       <Screen>
         {e && active === 'overview' && <Overview e={e} />}
-        {e && active === 'weekly' && <Weekly e={e} />}
-        {e && active === 'checkpoints' && <Checkpoints e={e} />}
+        {e && active === 'weekly' && <Period key="week" e={e} mode="week" />}
+        {e && active === 'monthly' && <Period key="month" e={e} mode="month" />}
       </Screen>
     </>
   );
@@ -102,15 +102,7 @@ function Overview({ e }: { e: EngineState }) {
         </div>
       )}
 
-      <SectionTitle
-        right={
-          <button type="button" onClick={() => navigate('plan/checkpoints', { replace: true })} className="min-h-11 text-[14px] font-semibold text-primary">
-            See all
-          </button>
-        }
-      >
-        Key Checkpoints
-      </SectionTitle>
+      <SectionTitle>Key Checkpoints</SectionTitle>
       <Card className="divide-y divide-line">
         {gates.map((g) => (
           <div key={g.id} className="flex min-h-12 items-center gap-3 px-4 py-2">
@@ -129,14 +121,14 @@ function Overview({ e }: { e: EngineState }) {
 
 // ---------- Weekly ----------
 
-function Weekly({ e }: { e: EngineState }) {
-  const weeks = planWeeks(e.seed.meta.phases);
-  const [monday, setMonday] = useState(() => {
-    const m = weekOf(e.today);
-    return weeks.includes(m) ? m : weeks[0];
-  });
+function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
+  const isWeek = mode === 'week';
+  const unit = isWeek ? 'week' : 'month';
+  const weeks = isWeek ? planWeeks(e.seed.meta.phases) : planMonths(e.seed.meta.phases);
+  const current = isWeek ? weekOf(e.today) : monthOf(e.today);
+  const [monday, setMonday] = useState(() => (weeks.includes(current) ? current : weeks[0]));
   const [paper, setPaper] = useState<1 | 2>(2);
-  const w = weekView(e.seed, monday, e.off, e.progress);
+  const w = isWeek ? weekView(e.seed, monday, e.off, e.progress) : monthView(e.seed, monday, e.off, e.progress);
   const sum = weekSummary(w);
   const idx = weeks.indexOf(monday);
   const planned = w.plannedHours[paper];
@@ -144,7 +136,7 @@ function Weekly({ e }: { e: EngineState }) {
   const roundDay = w.days.find((d) => d.pours[1].length || d.pours[2].length);
   const round = roundOf((roundDay ?? w.days[0]).info.phase.id);
   const list = sum.topics[paper];
-  const isThisWeek = monday === weekOf(e.today);
+  const isThisWeek = monday === current;
 
   const events: string[] = [];
   if (sum.studyDays) events.push(`${sum.studyDays} study day${sum.studyDays === 1 ? '' : 's'}`);
@@ -158,16 +150,22 @@ function Weekly({ e }: { e: EngineState }) {
   return (
     <>
       <div className="flex items-center gap-2">
-        <button type="button" aria-label="Previous week" disabled={idx <= 0} onClick={() => setMonday(weeks[idx - 1])} className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-white disabled:opacity-40">
+        <button type="button" aria-label={`Previous ${unit}`} disabled={idx <= 0} onClick={() => setMonday(weeks[idx - 1])} className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-white disabled:opacity-40">
           <Icon name="chevronLeft" />
         </button>
         <div className="flex h-12 flex-1 flex-col items-center justify-center rounded-xl border border-line bg-white">
           <span className="text-[17px] font-bold text-ink">
-            Week {idx + 1} <span className="font-normal text-muted">of {weeks.length}</span>
+            {isWeek ? (
+              <>
+                Week {idx + 1} <span className="font-normal text-muted">of {weeks.length}</span>
+              </>
+            ) : (
+              formatMonth(monday)
+            )}
           </span>
-          <span className="text-[12px] font-semibold text-primary">{isThisWeek ? 'This week' : `Phase ${(roundDay ?? w.days[3]).info.phase.id}`}</span>
+          <span className="text-[12px] font-semibold text-primary">{isThisWeek ? `This ${unit}` : `Phase ${(roundDay ?? w.days[3]).info.phase.id}`}</span>
         </div>
-        <button type="button" aria-label="Next week" disabled={idx >= weeks.length - 1} onClick={() => setMonday(weeks[idx + 1])} className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-white disabled:opacity-40">
+        <button type="button" aria-label={`Next ${unit}`} disabled={idx >= weeks.length - 1} onClick={() => setMonday(weeks[idx + 1])} className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-white disabled:opacity-40">
           <Icon name="chevronRight" />
         </button>
       </div>
@@ -198,11 +196,11 @@ function Weekly({ e }: { e: EngineState }) {
       )}
 
       <SectionTitle>
-        {round === 'learn' ? 'Topics to learn this week' : `${round.toUpperCase()} revision this week`}
+        {round === 'learn' ? `Topics to learn this ${unit}` : `${round.toUpperCase()} revision this ${unit}`}
       </SectionTitle>
       {list.length === 0 ? (
         <p className="rounded-2xl bg-white px-4 py-3 text-[15px] text-muted">
-          {sum.finalWeek ? 'Final week: R3 of every topic, spread over the days before Confidence Day (see Today).' : 'No topics for this paper this week.'}
+          {sum.finalWeek ? 'Final week: R3 of every topic, spread over the days before Confidence Day (see Today).' : `No topics for this paper this ${unit}.`}
         </p>
       ) : (
         <Card>
@@ -216,8 +214,8 @@ function Weekly({ e }: { e: EngineState }) {
                     <span className={`block text-[16px] leading-snug font-semibold ${st === 'done' ? 'text-muted line-through decoration-1' : 'text-ink'}`}>{shortName(t.name)}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
                       <span>{t.id}</span>
-                      {t.fromEarlier && <span className="rounded bg-field px-1.5 font-semibold">from last week</span>}
-                      {t.continues && <span className="rounded bg-[#fff4e0] px-1.5 font-semibold text-mark-amber-ink">continues next week</span>}
+                      {t.fromEarlier && <span className="rounded bg-field px-1.5 font-semibold">from last {unit}</span>}
+                      {t.continues && <span className="rounded bg-[#fff4e0] px-1.5 font-semibold text-mark-amber-ink">continues next {unit}</span>}
                     </span>
                   </button>
                   <span className="shrink-0 text-[14px] text-muted tabular">{round1(t.hours)} h</span>
@@ -237,7 +235,7 @@ function Weekly({ e }: { e: EngineState }) {
         <div className="mt-3 rounded-2xl bg-info-bg px-4 py-3">
           <p className="flex items-start gap-2 text-[15px] text-ink">
             <Icon name="bulb" size={22} className="shrink-0 text-mark-amber" />
-            Complete about {round1(planned)} hours of Paper {paper === 1 ? 'I' : 'II'} this week to stay on track.
+            Complete about {round1(planned)} hours of Paper {paper === 1 ? 'I' : 'II'} this {unit} to stay on track.
           </p>
           <div className="mt-2 flex items-center gap-3">
             <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuemin={0} aria-valuemax={planned} aria-valuenow={done}>
@@ -305,22 +303,5 @@ export function GateTable({ gates }: { gates: Gate[] }) {
         </div>
       ))}
     </Card>
-  );
-}
-
-function Checkpoints({ e }: { e: EngineState }) {
-  const phases = e.seed.meta.phases.filter((p) => p.capacity);
-  return (
-    <>
-      {phases.map((p) => (
-        <section key={p.id}>
-          <SectionTitle>
-            Phase {p.id}: {p.name}
-          </SectionTitle>
-          <GateTable gates={e.gates.filter((g) => g.phaseId === p.id)} />
-        </section>
-      ))}
-
-    </>
   );
 }

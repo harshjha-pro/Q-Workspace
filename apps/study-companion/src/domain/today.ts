@@ -199,6 +199,7 @@ export interface WeekDay {
 }
 
 export interface WeekView {
+  /** First day of the period (Monday for a week, the 1st for a month). */
   monday: ISODate;
   days: WeekDay[];
   plannedHours: Record<1 | 2, number>;
@@ -206,6 +207,17 @@ export interface WeekView {
 }
 
 export function weekView(seed: Seed, monday: ISODate, off: OffSet, progress: ReadonlyMap<string, Progress>): WeekView {
+  return rangeView(seed, monday, 7, off, progress);
+}
+
+/** Calendar month starting on the 1st (Monthly tab). */
+export function monthView(seed: Seed, firstOfMonth: ISODate, off: OffSet, progress: ReadonlyMap<string, Progress>): WeekView {
+  return rangeView(seed, firstOfMonth, daysInMonth(firstOfMonth), off, progress);
+}
+
+/** Plan content for `days` consecutive days from `start` (a week or a month). */
+export function rangeView(seed: Seed, start: ISODate, length: number, off: OffSet, progress: ReadonlyMap<string, Progress>): WeekView {
+  const monday = start;
   const phases = seed.meta.phases;
   const cache = new Map<string, ReturnType<typeof allocate> & { items: PlanItem[] }>();
   const allocFor = (phase: Phase, paper: 1 | 2) => {
@@ -220,7 +232,7 @@ export function weekView(seed: Seed, monday: ISODate, off: OffSet, progress: Rea
   const plannedHours = { 1: 0, 2: 0 };
   const doneHours = { 1: 0, 2: 0 };
   const days: WeekDay[] = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < length; i++) {
     const date = addDays(monday, i);
     const info = dayInfo(phases, date, off);
     const pours: Record<1 | 2, DayPour[]> = { 1: [], 2: [] };
@@ -326,4 +338,26 @@ export function weekSummary(w: WeekView): WeekSummary {
     }
   }
   return s;
+}
+
+/** First day of each calendar month that touches the plan. */
+export function planMonths(phases: Phase[]): ISODate[] {
+  const out: ISODate[] = [];
+  let m = monthOf(phases[0].start);
+  const end = phases[phases.length - 1].end;
+  while (m <= end) {
+    out.push(m);
+    m = addDays(m, daysInMonth(m));
+  }
+  return out;
+}
+
+export function monthOf(date: ISODate): ISODate {
+  return `${date.slice(0, 7)}-01`;
+}
+
+export function daysInMonth(firstOfMonth: ISODate): number {
+  const y = Number(firstOfMonth.slice(0, 4));
+  const m = Number(firstOfMonth.slice(5, 7));
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }

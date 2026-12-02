@@ -131,3 +131,28 @@ describe('week topics without dates', () => {
     expect(s.topics[1][0]).toMatchObject({ id: 'P1-14', hours: 2, fromEarlier: true, continues: false });
   });
 });
+
+import { daysInMonth, monthOf, monthView, planMonths } from '../src/domain/today';
+import { formatMonth } from '../src/domain/dates';
+
+describe('monthly view', () => {
+  it('lists the plan months December to May', () => {
+    expect(planMonths(seed.meta.phases)).toEqual(['2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01', '2027-05-01']);
+    expect(monthOf('2027-02-14')).toBe('2027-02-01');
+    expect(daysInMonth('2027-02-01')).toBe(28);
+    expect(formatMonth('2026-12-01')).toBe('December 2026');
+  });
+  it('December holds 26 study days of Phase 1 work', () => {
+    const v = monthView(seed, '2026-12-01', none, new Map());
+    const s = weekSummary(v);
+    expect(s.studyDays).toBe(26); // 2–31 Dec, Mon–Sat
+    expect(v.plannedHours[2]).toBeCloseTo(26 * 3.5);
+    expect(v.plannedHours[1]).toBeCloseTo(26 * 3);
+    expect(s.topics[2][0]).toMatchObject({ id: 'P2-1', fromEarlier: false });
+    expect(s.topics[2].at(-1)!.continues).toBe(true);
+  });
+  it('January continues a topic from December', () => {
+    const s = weekSummary(monthView(seed, '2027-01-01', none, new Map()));
+    expect(s.topics[2][0].fromEarlier).toBe(true);
+  });
+});
