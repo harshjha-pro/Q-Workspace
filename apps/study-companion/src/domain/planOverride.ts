@@ -2,6 +2,7 @@ import { allocate, capacityOf, dayTemplate, phaseItems, roundOf } from './alloca
 import { nthStudyDay, planDayOf, isStudyDay, type OffSet } from './calendar';
 import { addDays } from './dates';
 import { paperKey } from './seed';
+import { layoutPhases, validateSettings, type PlanSettings } from './phaseLayout';
 import type { ISODate, PaperKey, Phase, Seed } from './types';
 
 /**
@@ -18,6 +19,8 @@ export interface PlanOverride {
   tags?: Record<string, string[]>;
   /** Edited details per topic id (name, hours, subject). */
   topics?: Record<string, TopicEdit>;
+  /** Start date and days / buffer / daily hours per phase. */
+  plan?: PlanSettings;
 }
 
 export interface TopicEdit {
@@ -78,7 +81,8 @@ export function applyOverride(seed: Seed, ov: PlanOverride | null | undefined): 
     byPhase[ph] = next;
   }
   const topics = ov.tags || ov.topics ? seed.topics.map((t) => editedTopic(t, ov)) : seed.topics;
-  return { ...seed, order: { ...seed.order, learn, byPhase }, topics };
+  const phases = ov.plan && validateSettings(ov.plan, seed.meta.phases).length === 0 ? layoutPhases(seed.meta.phases, ov.plan) : seed.meta.phases;
+  return { ...seed, meta: { ...seed.meta, phases }, order: { ...seed.order, learn, byPhase }, topics };
 }
 
 /** The order list a phase uses for a paper (what moving a topic edits). */

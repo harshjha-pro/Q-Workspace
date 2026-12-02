@@ -5,6 +5,7 @@ import { Sheet } from '../components/Sheet';
 import { PaperDot } from '../components/Status';
 import { toast } from '../components/Toast';
 import { TagEditor } from '../components/TopicEdit';
+import { PlanSettingsCard } from '../components/PlanSettingsCard';
 import { saveOverride } from '../data/actions';
 import { useEngine, type EngineState } from '../data/engine';
 import { roundOf, type Round } from '../domain/allocate';
@@ -180,6 +181,7 @@ function EditBody({ e }: { e: EngineState }) {
   let lastDate = '';
   return (
     <>
+      <PlanSettingsCard e={e} />
       <div role="radiogroup" aria-label="Round" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-white p-1">
         {ROUND_TABS.map((r) => (
           <button
