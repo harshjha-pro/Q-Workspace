@@ -1,5 +1,6 @@
 import { formatShort } from '../domain/dates';
 import { MARK_LABELS, ticks, ticksA11yLabel } from '../domain/progress';
+import type { DueState } from '../domain/schedule';
 import type { Mark, Progress, TopicRecord } from '../domain/types';
 import { Icon } from './Icon';
 
@@ -41,7 +42,18 @@ export function topicMeta(t: TopicRecord): string {
   return `${t.id} · ${t.hours} h · ${t.subject}`;
 }
 
-export function TopicRow({ topic, progress, onOpen }: { topic: TopicRecord; progress: Progress; onOpen: () => void }) {
+export const DUE_TONE: Record<DueState['tone'], string> = {
+  overdue: 'bg-[#fdeaea] text-mark-red',
+  today: 'bg-[#fff4e0] text-mark-amber-ink',
+  upcoming: 'bg-info-bg text-primary',
+  done: 'bg-ok-bg text-ok',
+};
+
+export function DueChip({ due }: { due: DueState }) {
+  return <span className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-semibold tabular ${DUE_TONE[due.tone]}`}>{due.label}</span>;
+}
+
+export function TopicRow({ topic, progress, onOpen, due }: { topic: TopicRecord; progress: Progress; onOpen: () => void; due?: DueState | null }) {
   return (
     <li>
       <button
@@ -58,11 +70,14 @@ export function TopicRow({ topic, progress, onOpen }: { topic: TopicRecord; prog
             )}
           </span>
           <span className="mt-0.5 block pl-[22px] text-[14px] text-muted tabular">{topicMeta(topic)}</span>
-          <span className="mt-2 block pl-[22px]">
+          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-[22px]">
             {topic.kind === 'habit' ? (
               <span className="text-[13px] font-medium text-star">Daily habit · tick it on Today</span>
             ) : (
-              <ProgressDots progress={progress} />
+              <>
+                <ProgressDots progress={progress} />
+                {due && <DueChip due={due} />}
+              </>
             )}
           </span>
         </span>

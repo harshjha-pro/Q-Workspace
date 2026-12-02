@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppBar, Card, InfoBox, Screen, SectionTitle } from '../components/Chrome';
 import { Icon, type IconName } from '../components/Icon';
-import { tickDateLabel, topicMeta } from '../components/TopicBits';
+import { DueChip, tickDateLabel, topicMeta } from '../components/TopicBits';
 import { toast } from '../components/Toast';
 import { today, updateProgress } from '../data/actions';
 import { useProgress, useTopic } from '../data/hooks';
 import { useEngine } from '../data/engine';
 import { formatDayMonthYear, formatShort } from '../domain/dates';
 import { nextRevision } from '../domain/today';
+import { dueState } from '../domain/schedule';
+import type { Round } from '../domain/allocate';
 import { LEARN_STATE_LABELS, setLearnState, setMark, ticks, toggleTick } from '../domain/progress';
 import type { LearnState, Mark, Progress, TopicRecord } from '../domain/types';
 import { navigate } from '../router';
@@ -85,6 +87,7 @@ function TopicDetail({ topic, progress }: { topic: TopicRecord; progress: Progre
               <p className="text-[14px] text-muted">
                 Paper {topic.paper === 1 ? 'I' : 'II'} · {topic.group}
               </p>
+              {!isHabit && <TopDue topicId={topic.id} progress={progress} />}
             </div>
             {!isHabit && (
               <span className={`shrink-0 rounded-lg border px-2.5 py-1 text-[14px] font-semibold ${STATE_CHIP[progress.learnState]}`}>
@@ -213,6 +216,7 @@ function TopicDetail({ topic, progress }: { topic: TopicRecord; progress: Progre
                 <span>Next Revision</span>
                 <NextRevision topicId={topic.id} progress={progress} />
               </div>
+              <Schedule topicId={topic.id} progress={progress} />
             </Card>
           )}
         </div>
@@ -274,5 +278,57 @@ function NextRevision({ topicId, progress }: { topicId: string; progress: Progre
       <Icon name="calendar" size={18} className="text-muted" />
       {next ? `${next.round.toUpperCase()} · ${formatDayMonthYear(next.date)}` : 'All rounds done'}
     </span>
+  );
+}
+
+function TopDue({ topicId, progress }: { topicId: string; progress: Progress }) {
+  const e = useEngine();
+  const d = e ? dueState(topicId, e.due, progress, e.today) : null;
+  return d ? (
+    <p className="mt-1.5">
+      <DueChip due={d} />
+    </p>
+  ) : null;
+}
+
+const ROUND_ROWS: { key: Round; label: string; on: (p: Progress) => string | null }[] = [
+  { key: 'learn', label: 'Learn', on: (p) => (p.learnState === 2 ? p.learnedOn : null) },
+  { key: 'r1', label: 'R1 (Phase 2)', on: (p) => p.r1On },
+  { key: 'r2', label: 'R2 (Phase 3)', on: (p) => p.r2On },
+  { key: 'r3', label: 'R3 (final week)', on: (p) => p.r3On },
+];
+
+/** Due date of every round from the schedule, against when it was actually done. */
+function Schedule({ topicId, progress }: { topicId: string; progress: Progress }) {
+  const e = useEngine();
+  const d = e?.due.get(topicId);
+  if (!e || !d) return null;
+  return (
+    <div className="px-4 py-3">
+      <p className="mb-1 text-[17px] font-semibold">Schedule</p>
+      <table className="w-full text-[14px] tabular">
+        <thead>
+          <tr className="text-left text-muted">
+            <th className="py-1 font-semibold" scope="col">Round</th>
+            <th className="py-1 font-semibold" scope="col">Due</th>
+            <th className="py-1 font-semibold" scope="col">Done</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ROUND_ROWS.map((r) => {
+            const due = d[r.key];
+            const on = r.on(progress);
+            const late = !on && due && due < e.today;
+            return (
+              <tr key={r.key} className="border-t border-line">
+                <td className="py-1.5 text-ink">{r.label}</td>
+                <td className={`py-1.5 font-semibold ${late ? 'text-mark-red' : 'text-ink'}`}>{due ? formatShort(due) : '—'}{late ? ' · overdue' : ''}</td>
+                <td className={`py-1.5 ${on ? 'font-semibold text-ok' : 'text-muted'}`}>{on ? `✓ ${formatShort(on)}` : '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

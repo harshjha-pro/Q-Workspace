@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { todayISO } from '../domain/dates';
+import { dueDates, type DueMap } from '../domain/schedule';
 import { checkpoints, phaseStatus, type Gate, type PhaseStatus } from '../domain/status';
 import { dayInfo, type DayInfo } from '../domain/today';
 import type { ISODate, Progress, Seed } from '../domain/types';
@@ -15,6 +16,8 @@ export interface EngineState {
   day: DayInfo;
   status: PhaseStatus | null;
   gates: Gate[];
+  /** Schedule due date per topic and round, with rest days applied. */
+  due: DueMap;
 }
 
 /** Today's date in India, refreshed every minute so the app rolls over at midnight. */
@@ -63,6 +66,7 @@ export function useEngine(): EngineState | undefined {
     const day = dayInfo(seed.meta.phases, today, off);
     const status = day.type === 'before' ? phaseStatus(seed, seed.meta.phases[0], progress, off, today) : phaseStatus(seed, day.phase, progress, off, today);
     const gates = checkpoints(seed, seed.meta.phases, day.phase.id, progress, off, today);
-    return { seed, progress, off, offDays, today, day, status, gates };
+    const due = dueDates(seed, off);
+    return { seed, progress, off, offDays, today, day, status, gates, due };
   }, [seed, progressRows, offDays, today]);
 }

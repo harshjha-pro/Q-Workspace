@@ -3,7 +3,9 @@ import { AppBar, Screen, EmptyState } from '../components/Chrome';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { TopicRow } from '../components/TopicBits';
+import { useEngine } from '../data/engine';
 import { useProgressMap, useTopics } from '../data/hooks';
+import { dueState } from '../domain/schedule';
 import { emptyProgress } from '../domain/progress';
 import {
   activeFilterCount,
@@ -60,6 +62,7 @@ const MARK_OPTS: { v: Mark; label: string; dot: string }[] = [
   { v: 'none', label: 'Not marked', dot: 'bg-mark-none' },
 ];
 const STATUS_OPTS: { v: StatusFilter; label: string }[] = [
+  { v: 'overdue', label: 'Overdue' },
   { v: 'notLearned', label: 'Not learned' },
   { v: 'flowMissing', label: 'Flowchart missing' },
   { v: 'voiceMissing', label: 'Voice missing' },
@@ -67,6 +70,7 @@ const STATUS_OPTS: { v: StatusFilter; label: string }[] = [
 ];
 const SORT_OPTS: { v: SortKey; label: string }[] = [
   { v: 'plan', label: 'Plan order' },
+  { v: 'due', label: 'Due date (soonest first)' },
   { v: 'hours', label: 'Hours (most first)' },
   { v: 'mark', label: 'Mark (RED first)' },
 ];
@@ -86,9 +90,11 @@ export function TopicsScreen() {
     sessionStorage.setItem(STORE_KEY, JSON.stringify(f));
   };
 
+  const engine = useEngine();
+  const ctx = useMemo(() => ({ due: engine?.due, today: engine?.today ?? '' }), [engine?.due, engine?.today]);
   const list = useMemo(
-    () => (topics && progress ? filterTopics(topics, progress, filter) : []),
-    [topics, progress, filter],
+    () => (topics && progress ? filterTopics(topics, progress, filter, ctx) : []),
+    [topics, progress, filter, ctx],
   );
   const extra = activeFilterCount(filter);
 
@@ -140,6 +146,7 @@ export function TopicsScreen() {
                 key={t.id}
                 topic={t}
                 progress={progress?.get(t.id) ?? emptyProgress(t.id)}
+                due={engine ? dueState(t.id, engine.due, progress?.get(t.id), engine.today) : null}
                 onOpen={() => navigate(`topics/${t.id}`)}
               />
             ))}

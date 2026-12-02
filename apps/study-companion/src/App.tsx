@@ -9,6 +9,7 @@ import { ClinicScreen } from './screens/Clinic';
 import { MarkDayOffScreen, OffDayLedgerScreen } from './screens/OffDays';
 import { ComingSoon, SettingsScreen } from './screens/Placeholders';
 import { PlanScreen } from './screens/Plan';
+import { ProgressScreen } from './screens/Progress';
 import { CatchUpScreen, StatusScreen } from './screens/StatusScreens';
 import { TodayScreen } from './screens/Today';
 import { TopicDetailScreen } from './screens/TopicDetail';
@@ -34,7 +35,7 @@ function Routes({ route }: { route: string[] }) {
     case 'tests':
       return <ComingSoon title="Tests" milestone="M3" items={['Log test with net marks', 'Score trend', 'Error log and retests']} />;
     case 'progress':
-      return <ComingSoon title="Progress" milestone="M3" items={['Overall progress ring', 'Plan vs actual', 'Weak topics']} />;
+      return <ProgressScreen tab={id} />;
     case 'settings':
       if (id === 'offdays') return <OffDayLedgerScreen />;
       return <SettingsScreen />;
