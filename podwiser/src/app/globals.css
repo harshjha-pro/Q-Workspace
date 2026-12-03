@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
-/* Dark mode follows data-theme on <html>, set by the appearance setting (light | dark | system). */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Podwiser is light mode only. */
+:root { color-scheme: light; }
 
-/* ---------- Design tokens (light) ---------- */
+/* ---------- Design tokens ---------- */
 :root {
-  --bg: #f3f6fc;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f5f8fe;
-  --surface-3: #eaf0fa;
+  --surface-2: #f4f6fa;
+  --surface-3: #eceff5;
   --border: #e3e9f4;
   --text: #0e1b33;
   --muted: #56637b;
@@ -49,48 +49,6 @@
 
   --shadow-card: 0 1px 2px rgba(14, 27, 51, 0.04), 0 4px 14px rgba(14, 27, 51, 0.06);
   --shadow-pop: 0 10px 40px rgba(14, 27, 51, 0.18);
-}
-
-/* ---------- Design tokens (dark) ---------- */
-:root[data-theme="dark"] {
-  --bg: #070e1f;
-  --surface: #0f1a33;
-  --surface-2: #14213f;
-  --surface-3: #1a2a4d;
-  --border: #22335a;
-  --text: #e9eefa;
-  --muted: #a3b0c8;
-  --subtle: #7584a1;
-
-  --brand: #3b86f5;
-  --brand-strong: #5b9bf7;
-  --brand-soft: #16294f;
-  --brand-softer: #122243;
-
-  --navy: #0a1430;
-  --navy-2: #12224a;
-
-  --success-soft: #0f3324;
-  --warning-soft: #3a2a0d;
-  --danger-soft: #3d1517;
-
-  --tint-blue-bg: #16294f;
-  --tint-blue-fg: #7fb0ff;
-  --tint-green-bg: #0f3324;
-  --tint-green-fg: #5ad39a;
-  --tint-pink-bg: #3d1724;
-  --tint-pink-fg: #ff8aa5;
-  --tint-purple-bg: #2a1f4d;
-  --tint-purple-fg: #b9a0ff;
-  --tint-orange-bg: #3a250f;
-  --tint-orange-fg: #ffad66;
-  --tint-teal-bg: #0d3330;
-  --tint-teal-fg: #4fd6c9;
-  --tint-amber-bg: #3a2f0d;
-  --tint-amber-fg: #f5c84a;
-
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.25);
-  --shadow-pop: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
@@ -156,7 +114,7 @@ body {
   to { transform: translateY(0); }
 }
 @keyframes eq {
-  0%, 100% { transform: scaleY(0.4); }
+  0%, 100% { transform: scaleY(0.35); }
   50% { transform: scaleY(1); }
 }
 .animate-fade-up { animation: fade-up 0.35s ease-out both; }

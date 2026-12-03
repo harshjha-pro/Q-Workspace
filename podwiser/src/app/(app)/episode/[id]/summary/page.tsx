@@ -6,10 +6,8 @@ import { useParams } from "next/navigation";
 import { Bookmark, BookmarkCheck, Download, Plus, Share2, Trophy } from "lucide-react";
 import { Page } from "@/components/chrome";
 import { EpisodeHeader, EpisodeTabs, NotFound } from "@/components/episode";
-import { usePlay } from "@/components/player";
-import { Button, Empty, LinkButton, PillTabs } from "@/components/ui";
+import { Button, Empty, LinkButton, PillTabs, Stamp } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
-import { ts } from "@/lib/format";
 import { useGuard, useLibrary, useSession, useUI } from "@/lib/store";
 
 type Tab = "summary" | "notes" | "takeaways";
@@ -28,7 +26,6 @@ export default function SummaryPage() {
   const guard = useGuard();
   const toast = useUI((s) => s.toast);
   const openShare = useUI((s) => s.openShare);
-  const play = usePlay();
   if (!ep) return <NotFound />;
 
   const Takeaways = (
@@ -44,9 +41,7 @@ export default function SummaryPage() {
               <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">{i + 1}</span>
               <div className="flex-1">
                 <p>{t.text}</p>
-                <button type="button" onClick={() => play(ep.id, t.ts)} className="mt-0.5 text-xs font-semibold text-brand">
-                  ▶ {ts(t.ts)}
-                </button>
+                <Stamp seconds={t.ts} className="mt-1" />
               </div>
               <button
                 type="button"
@@ -124,7 +119,7 @@ export default function SummaryPage() {
         {tab === "notes" &&
           (status !== "user" ? (
             <Empty icon="clipboard" title="Your notes live here" action={<LinkButton href="/signup">Create a free account</LinkButton>}>
-              Sign up to write notes while you listen.
+              Sign up to write notes while you read.
             </Empty>
           ) : (
             <div className="mt-5 space-y-3">
@@ -134,9 +129,7 @@ export default function SummaryPage() {
                   <p className="font-bold">{n.title}</p>
                   <p className="mt-1 text-sm text-muted">{n.body}</p>
                   {n.ts !== undefined && (
-                    <button type="button" onClick={() => play(ep.id, n.ts)} className="mt-2 text-xs font-semibold text-brand">
-                      ▶ {ts(n.ts)}
-                    </button>
+                    <Stamp seconds={n.ts} className="mt-2" />
                   )}
                 </div>
               ))}

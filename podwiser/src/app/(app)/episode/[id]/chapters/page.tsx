@@ -5,11 +5,10 @@ import { useParams } from "next/navigation";
 import { CheckCircle2, ChevronDown, Circle, Lightbulb, Search, Share2 } from "lucide-react";
 import { Page } from "@/components/chrome";
 import { EpisodeHeader, EpisodeTabs, NotFound } from "@/components/episode";
-import { usePlay } from "@/components/player";
-import { PlayCircle, SoftCard } from "@/components/ui";
+import { SoftCard, Stamp } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
 import { cn, ts } from "@/lib/format";
-import { useGuard, useLibrary, usePlayer, useUI } from "@/lib/store";
+import { useGuard, useLibrary, useUI } from "@/lib/store";
 
 const NO_CHAPTERS: number[] = [];
 
@@ -18,9 +17,6 @@ export default function ChaptersPage() {
   const ep = getEpisode(id);
   const [open, setOpen] = useState<number | null>(null);
   const [q, setQ] = useState("");
-  const play = usePlay();
-  const position = usePlayer((s) => (s.episodeId === id ? s.position : -1));
-  const playing = usePlayer((s) => s.episodeId === id && s.playing);
   const completed = useLibrary((s) => s.completedChapters[id]) ?? NO_CHAPTERS;
   const toggleChapter = useLibrary((s) => s.toggleChapter);
   const openShare = useUI((s) => s.openShare);
@@ -49,17 +45,20 @@ export default function ChaptersPage() {
         </label>
         <ul className="mt-3 divide-y divide-border">
           {shown.map((c) => {
-            const active = position >= c.start && position < c.end;
             const done = completed.includes(c.i);
             const isOpen = open === c.i;
             return (
-              <li key={c.i} className={cn("py-3", active && "-mx-3 rounded-2xl bg-brand-softer px-3")}>
+              <li key={c.i} id={`chapter-${c.i}`} className="py-3">
                 <div className="flex items-start gap-3">
-                  <PlayCircle size={40} playing={active && playing} label={`Play chapter ${c.title}`} onClick={() => (active ? usePlayer.getState().toggle() : play(ep.id, c.start))} />
+                  <span className={cn("inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base font-extrabold", done ? "bg-success text-white" : "bg-brand-soft text-brand")}>
+                    {done ? <CheckCircle2 className="h-5 w-5" /> : c.i + 1}
+                  </span>
                   <button type="button" onClick={() => setOpen(isOpen ? null : c.i)} aria-expanded={isOpen} className="flex flex-1 items-start gap-3 text-left">
-                    <span className="w-12 shrink-0 pt-0.5 font-semibold text-brand">{ts(c.start)}</span>
                     <span className="flex-1">
-                      <span className="block font-bold">{c.title}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="font-bold">{c.title}</span>
+                        <Stamp seconds={c.start} />
+                      </span>
                       <span className="block text-sm text-muted">{c.description}</span>
                     </span>
                     <ChevronDown className={cn("mt-1 h-5 w-5 shrink-0 text-subtle transition", isOpen && "rotate-180")} />
@@ -84,7 +83,7 @@ export default function ChaptersPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => openShare({ title: `${ep.title} — ${c.title}`, subtitle: `Chapter at ${ts(c.start)}`, url: `/episode/${id}/chapters#${c.i}` })}
+                        onClick={() => openShare({ title: `${ep.title} — ${c.title}`, subtitle: `Chapter at ${ts(c.start)}`, url: `/episode/${id}/chapters#chapter-${c.i}` })}
                         className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface-3 px-3.5 text-sm font-semibold"
                       >
                         <Share2 className="h-4 w-4" /> Share
@@ -100,7 +99,7 @@ export default function ChaptersPage() {
           <Lightbulb className="h-6 w-6 shrink-0 text-[var(--tint-amber-fg)]" />
           <div>
             <p className="font-bold">Tip</p>
-            <p className="text-sm text-muted">Jump to any chapter to listen, or open it to read the summary.</p>
+            <p className="text-sm text-muted">Open a chapter to read its summary and takeaway. Times point to the original episode if you want to listen there.</p>
           </div>
         </SoftCard>
       </div>

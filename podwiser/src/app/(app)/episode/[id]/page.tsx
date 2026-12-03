@@ -3,25 +3,24 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CheckCircle2, Download, ExternalLink, Flag, Headphones, Lightbulb, ListPlus, MessageSquareQuote, Play, Pause, HelpCircle } from "lucide-react";
+import { BookOpen, Bookmark, BookmarkCheck, CheckCircle2, Clock, ExternalLink, Flag, Lightbulb, ListPlus, MessageSquareQuote, HelpCircle } from "lucide-react";
 import { Page } from "@/components/chrome";
 import { EpisodeHeader, EpisodeRow, EpisodeTabs, NotFound, channelOf, personName } from "@/components/episode";
-import { usePlay } from "@/components/player";
-import { Button, Cover, IconButton, Section, SoftCard, Tag } from "@/components/ui";
+import { SoundButton } from "@/components/sound";
+import { Cover, IconButton, LinkButton, Section, SoftCard, Tag } from "@/components/ui";
 import { getEpisode, published } from "@/data/episodes";
 import { getTopic } from "@/data/topics";
 import { date, ts } from "@/lib/format";
-import { useGuard, useLibrary, usePlayer, useUI } from "@/lib/store";
+import { useGuard, useLibrary, useUI } from "@/lib/store";
 
 export default function EpisodeOverview() {
   const { id } = useParams<{ id: string }>();
   const ep = getEpisode(id);
   const [more, setMore] = useState(false);
-  const play = usePlay();
-  const isCurrent = usePlayer((s) => s.episodeId === id);
-  const playing = usePlayer((s) => s.episodeId === id && s.playing);
-  const toggle = usePlayer((s) => s.toggle);
   const enqueue = useLibrary((s) => s.enqueue);
+  const moments = useLibrary((s) => s.moments);
+  const addMoment = useLibrary((s) => s.addMoment);
+  const removeMoment = useLibrary((s) => s.removeMoment);
   const guard = useGuard();
   const toast = useUI((s) => s.toast);
   const openReport = useUI((s) => s.openReport);
@@ -62,29 +61,27 @@ export default function EpisodeOverview() {
           </div>
         </div>
         <p className="mt-4 flex items-center gap-1.5 text-sm text-muted">
-          <Headphones className="h-4 w-4" /> {ep.durationMin} min · {date(ep.publishedAt)}
+          <Clock className="h-4 w-4" /> {ep.durationMin} min episode · {date(ep.publishedAt)}
           {ep.number && <> · Ep. {ep.number}</>}
         </p>
         <div className="mt-4 flex items-center gap-3">
-          <Button size="lg" className="flex-1" onClick={() => (isCurrent ? toggle() : play(ep.id))}>
-            {playing ? <Pause className="fill-current" /> : <Play className="fill-current" />} {playing ? "Pause" : isCurrent ? "Resume" : "Play Episode"}
-          </Button>
+          <LinkButton href={`/episode/${ep.id}/summary`} size="lg" className="flex-1">
+            <BookOpen /> Start Reading
+          </LinkButton>
           <IconButton
-            label="Add to queue"
+            label="Add to Up Next"
             tone="soft"
             className="h-13 w-13"
             onClick={() =>
-              guard("build your queue", () => {
+              guard("build your reading list", () => {
                 enqueue(ep.id);
-                toast("Added to your queue");
+                toast("Added to Up Next");
               })
             }
           >
             <ListPlus />
           </IconButton>
-          <IconButton label="Download for offline" tone="soft" className="h-13 w-13" onClick={() => guard("download episodes", () => toast("Offline downloads arrive once audio is connected (M4)"))}>
-            <Download />
-          </IconButton>
+          <SoundButton tone="soft" className="h-13 w-13" />
         </div>
       </div>
       <EpisodeTabs id={ep.id} />
@@ -137,11 +134,30 @@ export default function EpisodeOverview() {
               <figure key={q.text} className="w-72 shrink-0 rounded-2xl bg-navy p-4 text-white">
                 <MessageSquareQuote className="h-5 w-5 text-[#7fb0ff]" />
                 <blockquote className="mt-2 font-semibold leading-snug">&ldquo;{q.text}&rdquo;</blockquote>
-                <figcaption className="mt-3 flex items-center justify-between text-sm text-white/70">
-                  <span>— {q.speaker}</span>
-                  <button type="button" onClick={() => play(ep.id, q.ts)} className="rounded-full bg-white/10 px-2.5 py-1 font-semibold text-white">
-                    ▶ {ts(q.ts)}
-                  </button>
+                <figcaption className="mt-3 flex items-center justify-between gap-2 text-sm text-white/70">
+                  <span>
+                    — {q.speaker} · {ts(q.ts)}
+                  </span>
+                  {(() => {
+                    const saved = moments.find((m) => m.episodeId === ep.id && m.quote === q.text);
+                    return (
+                      <button
+                        type="button"
+                        aria-pressed={!!saved}
+                        aria-label={saved ? "Remove from Saved Quotes" : "Save quote"}
+                        onClick={() =>
+                          guard("save quotes", () => {
+                            if (saved) removeMoment(saved.id);
+                            else addMoment({ episodeId: ep.id, ts: q.ts, quote: q.text });
+                            toast(saved ? "Removed from Saved Quotes" : "Saved to My Space");
+                          })
+                        }
+                        className="rounded-full bg-white/10 p-2 text-white"
+                      >
+                        {saved ? <BookmarkCheck className="h-4 w-4 fill-current" /> : <Bookmark className="h-4 w-4" />}
+                      </button>
+                    );
+                  })()}
                 </figcaption>
               </figure>
             ))}

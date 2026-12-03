@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { AppFrame } from "@/components/chrome";
-import { PlayerEngine, FullPlayer } from "@/components/player";
+import { SoundSheet } from "@/components/sound";
 import { GuestGateSheet, ReportSheet, ShareSheet, Toasts } from "@/components/sheets";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
@@ -23,17 +23,16 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f3f6fc",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="light" data-text-size="md" suppressHydrationWarning>
+    <html lang="en" data-text-size="md" suppressHydrationWarning>
       <body className={`${inter.variable} antialiased`}>
         <AppFrame>
           {children}
-          <PlayerEngine />
-          <FullPlayer />
+          <SoundSheet />
           <GuestGateSheet />
           <ShareSheet />
           <ReportSheet />

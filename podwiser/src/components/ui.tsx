@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Play, Pause, Check } from "lucide-react";
+import { ChevronRight, Check, Clock3 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { cn, initials } from "@/lib/format";
@@ -107,22 +107,19 @@ export function IconButton({ label, className, tone = "plain", ...p }: Component
   );
 }
 
-export function PlayCircle({ playing, onClick, size = 40, tone = "brand", label = "Play" }: { playing?: boolean; onClick?: () => void; size?: number; tone?: "brand" | "white" | "soft"; label?: string }) {
-  const t = { brand: "bg-brand text-white", white: "bg-white text-[#0b1a3a]", soft: "bg-brand-soft text-brand" }[tone];
+/** A timestamp in the original episode. Static: Podwiser plays no podcast audio. */
+export function Stamp({ seconds, className }: { seconds: number; className?: string }) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
   return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onClick?.();
-      }}
-      aria-label={playing ? "Pause" : label}
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-full transition active:scale-95 shadow-sm", t)}
-      style={{ width: size, height: size }}
+    <span
+      title="Time in the original episode"
+      aria-label={`At ${m} minutes ${s} seconds in the original episode`}
+      className={cn("inline-flex shrink-0 items-center gap-1 rounded-md bg-surface-3 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted", className)}
     >
-      {playing ? <Pause className="h-[45%] w-[45%] fill-current" /> : <Play className="ml-[8%] h-[45%] w-[45%] fill-current" />}
-    </button>
+      <Clock3 className="h-3 w-3" />
+      {String(m).padStart(2, "0")}:{String(s).padStart(2, "0")}
+    </span>
   );
 }
 

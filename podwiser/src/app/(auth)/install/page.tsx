@@ -33,7 +33,7 @@ export default function Install() {
           <LogoMark className="h-11" />
         </span>
         <h1 className="mt-6 text-2xl font-bold">Install Podwiser</h1>
-        <p className="mt-2 text-muted">Add Podwiser to your Home Screen for full-screen listening, offline access and notifications.</p>
+        <p className="mt-2 text-muted">Add Podwiser to your Home Screen for full-screen reading, background sounds, offline access and notifications.</p>
       </div>
 
       {installed ? (

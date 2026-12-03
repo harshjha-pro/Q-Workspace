@@ -6,11 +6,10 @@ import { useParams } from "next/navigation";
 import { MessageCircle, Send, ThumbsUp, Flag } from "lucide-react";
 import { Page } from "@/components/chrome";
 import { EpisodeHeader, EpisodeTabs, NotFound, channelOf } from "@/components/episode";
-import { usePlay } from "@/components/player";
-import { Avatar, Cover, PillTabs, Select } from "@/components/ui";
+import { Avatar, Cover, PillTabs, Select, Stamp } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
 import { communityUsers } from "@/data/people";
-import { cn, ts } from "@/lib/format";
+import { cn } from "@/lib/format";
 import { useGuard, useMe, useUI } from "@/lib/store";
 
 type Comment = { id: string; handle: string; text: string; ago: string; likes: number; liked?: boolean; mine?: boolean };
@@ -31,7 +30,6 @@ export default function Discussion() {
   const guard = useGuard();
   const me = useMe();
   const openReport = useUI((s) => s.openReport);
-  const play = usePlay();
   if (!ep) return <NotFound />;
   const sorted = order === "top" ? [...comments].sort((a, b) => b.likes - a.likes) : comments;
 
@@ -66,9 +64,7 @@ export default function Discussion() {
                 <p className="font-semibold">&ldquo;{q.text}&rdquo;</p>
                 <div className="mt-2 flex items-center justify-between text-sm text-muted">
                   <span>— {q.speaker}</span>
-                  <button type="button" onClick={() => play(id, q.ts)} className="font-semibold text-brand">
-                    ▶ {ts(q.ts)}
-                  </button>
+                  <Stamp seconds={q.ts} />
                 </div>
               </li>
             ))}

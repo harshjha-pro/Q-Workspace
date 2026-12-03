@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { CheckCircle2, Clock } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { CheckCircle2, ChevronRight, Clock } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
-import { EpisodePlay, NotFound, ShareButton } from "@/components/episode";
-import { usePlay } from "@/components/player";
+import { NotFound, ShareButton } from "@/components/episode";
 import { Button, Cover, Tag } from "@/components/ui";
 import { getEpisode, getPath } from "@/data/episodes";
 import { cn, minutes } from "@/lib/format";
@@ -17,10 +16,10 @@ export default function LearningPathPage() {
   const started = useLibrary((s) => s.pathsStarted.includes(id));
   const startPath = useLibrary((s) => s.startPath);
   const history = useLibrary((s) => s.history);
-  const play = usePlay();
+  const router = useRouter();
   if (!path) return <NotFound what="learning path" />;
   const eps = path.episodeIds.map((x) => getEpisode(x)!).filter(Boolean);
-  const listened = (eid: string) => history.some((h) => h.id === eid);
+  const read = (eid: string) => history.some((h) => h.id === eid);
 
   return (
     <Page>
@@ -47,7 +46,7 @@ export default function LearningPathPage() {
         <ol className="relative mt-3 space-y-3">
           <span className="absolute bottom-6 left-[15px] top-6 w-0.5 bg-border" aria-hidden />
           {eps.map((e, i) => {
-            const done = listened(e.id);
+            const done = read(e.id);
             return (
               <li key={e.id} className="relative flex items-center gap-3">
                 <span className={cn("z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold", done ? "border-success bg-success text-white" : i === 0 ? "border-brand bg-brand text-white" : "border-brand bg-surface text-brand")}>
@@ -58,7 +57,7 @@ export default function LearningPathPage() {
                     <span className="block font-semibold leading-snug">{e.title}</span>
                     <span className="text-sm text-muted">{e.durationMin} min</span>
                   </span>
-                  <EpisodePlay episode={e} size={36} tone="soft" />
+                  <ChevronRight className="h-5 w-5 shrink-0 text-subtle" />
                 </Link>
               </li>
             );
@@ -70,8 +69,8 @@ export default function LearningPathPage() {
           className="mt-6"
           onClick={() => {
             startPath(id);
-            const next = eps.find((e) => !listened(e.id)) ?? eps[0];
-            play(next.id);
+            const next = eps.find((e) => !read(e.id)) ?? eps[0];
+            router.push(`/episode/${next.id}/summary`);
           }}
         >
           {started ? "Continue Learning" : "Start Learning"}

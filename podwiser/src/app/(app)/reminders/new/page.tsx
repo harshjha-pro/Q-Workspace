@@ -7,11 +7,11 @@ import { Header, Page } from "@/components/chrome";
 import { Button, Cover, Field, Input, Select } from "@/components/ui";
 import { getEpisode, published } from "@/data/episodes";
 import { channelOf } from "@/components/episode";
-import { useLibrary, usePlayer, useUI, type Reminder } from "@/lib/store";
+import { useLibrary, useUI, type Reminder } from "@/lib/store";
 
 export default function CreateReminder() {
   const router = useRouter();
-  const current = usePlayer((s) => s.episodeId);
+  const current = useLibrary((s) => s.history.at(-1)?.id);
   const checklists = useLibrary((s) => s.checklists);
   const addReminder = useLibrary((s) => s.addReminder);
   const toast = useUI((s) => s.toast);

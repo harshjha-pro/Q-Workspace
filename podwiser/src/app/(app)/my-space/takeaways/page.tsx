@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Play, Share2, Trash2 } from "lucide-react";
+import { Share2, Trash2 } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
-import { usePlay } from "@/components/player";
-import { Cover, Empty, IconButton, PillTabs, Tag } from "@/components/ui";
+import { Cover, Empty, IconButton, PillTabs, Stamp, Tag } from "@/components/ui";
 import { getTopic } from "@/data/topics";
 import { date, ts } from "@/lib/format";
 import { findTakeaway } from "@/lib/lookup";
@@ -17,7 +16,6 @@ export default function MyTakeaways() {
   const ids = useLibrary((s) => s.savedTakeaways);
   const toggleTakeaway = useLibrary((s) => s.toggleTakeaway);
   const openShare = useUI((s) => s.openShare);
-  const play = usePlay();
   const [tab, setTab] = useState<Tab>("all");
   const items = ids.map(findTakeaway).filter((x): x is NonNullable<typeof x> => !!x);
   const list = tab === "recent" ? [...items].reverse() : tab === "topic" ? [...items].sort((a, b) => a.episode.topic.localeCompare(b.episode.topic)) : items;
@@ -50,9 +48,7 @@ export default function MyTakeaways() {
               </div>
               <div className="mt-3 flex items-center gap-1">
                 <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted">
-                  <button type="button" aria-label={`Play from ${ts(takeaway.ts)}`} onClick={() => play(episode.id, takeaway.ts)} className="inline-flex items-center gap-1 font-semibold text-brand">
-                    <Play className="h-3.5 w-3.5 fill-current" /> {ts(takeaway.ts)}
-                  </button>
+                  <Stamp seconds={takeaway.ts} />
                   <span className="truncate">
                     From:{" "}
                     <Link href={`/episode/${episode.id}`} className="font-semibold text-text">

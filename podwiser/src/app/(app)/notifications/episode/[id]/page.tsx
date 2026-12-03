@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { BadgeCheck, BookOpen, Lightbulb, Play } from "lucide-react";
+import { BadgeCheck, BookOpen, FileText, Lightbulb } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
 import { NotFound, ShareButton, channelOf } from "@/components/episode";
-import { usePlay } from "@/components/player";
-import { Button, Cover, LinkButton } from "@/components/ui";
+import { Cover, LinkButton } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
 
 /** New Episode notification: details and a quick way to act. */
 export default function NewEpisodeNotification() {
   const { id } = useParams<{ id: string }>();
   const ep = getEpisode(id);
-  const play = usePlay();
   if (!ep) return <NotFound />;
   const ch = channelOf(ep);
   return (
@@ -29,9 +27,9 @@ export default function NewEpisodeNotification() {
         <h1 className="mt-1 text-2xl font-extrabold leading-tight">{ep.title}</h1>
         <p className="mt-1 text-sm text-muted">Episode · {ep.durationMin} min · 2h ago</p>
         <p className="mt-3">{ep.about}</p>
-        <Button block size="lg" className="mt-5" onClick={() => play(ep.id)}>
-          <Play className="fill-current" /> Play
-        </Button>
+        <LinkButton href={`/episode/${id}/summary`} block size="lg" className="mt-5">
+          <FileText /> Read Summary
+        </LinkButton>
         <LinkButton href={`/episode/${id}`} variant="soft" block size="lg" className="mt-3">
           <BookOpen /> View Episode
         </LinkButton>

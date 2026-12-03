@@ -26,7 +26,7 @@ export default function MySpaceLayout({ children }: { children: ReactNode }) {
           </div>
         }
       >
-        Save episodes, takeaways, notes and checklists. Build playlists and a listening queue. It all works offline.
+        Save episodes, takeaways, notes and checklists. Build playlists and an Up Next reading list. It all works offline.
       </Empty>
     </Page>
   );

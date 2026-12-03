@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Clock, LayoutGrid, List, Search, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import { Page } from "@/components/chrome";
-import { ContentIndicators, EpisodePlay, SaveButton, channelOf } from "@/components/episode";
+import { ContentIndicators, SaveButton, channelOf } from "@/components/episode";
 import { Sheet } from "@/components/sheets";
 import { Button, Chip, Cover, Empty, IconButton, Select, Tag } from "@/components/ui";
 import { getTopic, primaryTopicSlugs } from "@/data/topics";
@@ -240,8 +240,8 @@ function SearchInner() {
                     <div className="relative">
                       <div className="relative">
                         <Cover art={e.cover} className="aspect-square w-full" iconClass="h-1/3 w-1/3" />
-                        <span className="absolute bottom-2 right-2 z-10">
-                          <EpisodePlay episode={e} size={36} tone="white" />
+                        <span className="absolute bottom-1.5 right-1.5 z-10 rounded-full bg-white/90 text-[#0e1b33]">
+                          <SaveButton episodeId={e.id} />
                         </span>
                       </div>
                       <Link href={`/episode/${e.id}`} className="mt-2 line-clamp-2 text-sm font-bold after:absolute after:inset-0">

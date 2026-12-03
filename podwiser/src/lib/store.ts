@@ -39,7 +39,6 @@ const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter(
 
 // ---------------------------------------------------------------- Session & settings
 
-export type Theme = "light" | "dark" | "system";
 export type TextSize = "sm" | "md" | "lg" | "xl";
 
 type SessionState = {
@@ -50,11 +49,8 @@ type SessionState = {
   interests: string[];
   follows: string[]; // "person:id" | "channel:id" | "topic:slug" | "user:handle" | "collection:id"
   settings: {
-    theme: Theme;
     textSize: TextSize;
     language: string;
-    autoplay: boolean;
-    background: boolean;
     privateProfile: boolean;
     dataSharing: boolean;
     push: Record<string, boolean>;
@@ -80,11 +76,8 @@ export const useSession = create<SessionState>()(
       interests: ["business", "ai", "entrepreneurship"],
       follows: ["person:alex-morgan", "person:sarah-chen", "person:alex-rivera", "channel:knowledge-lab", "channel:mindful-tech", "channel:tech-today", "topic:entrepreneurship"],
       settings: {
-        theme: "system",
         textSize: "md",
         language: "English",
-        autoplay: true,
-        background: true,
         privateProfile: false,
         dataSharing: true,
         push: { episodes: true, guests: true, channels: true, reminders: true, community: true },
@@ -382,59 +375,6 @@ export const useLibrary = create<LibraryState>()(
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
-
-// ---------------------------------------------------------------- Player (not persisted except position)
-
-type PlayerState = {
-  episodeId: string | null;
-  position: number;
-  duration: number;
-  playing: boolean;
-  rate: number;
-  expanded: boolean;
-  play: (episodeId: string, durationSec: number, at?: number) => void;
-  toggle: () => void;
-  pause: () => void;
-  seek: (sec: number) => void;
-  skip: (delta: number) => void;
-  setRate: (r: number) => void;
-  setExpanded: (v: boolean) => void;
-  tick: (dt: number) => void;
-  close: () => void;
-};
-
-export const usePlayer = create<PlayerState>()(
-  persist(
-    (set, get) => ({
-      episodeId: null,
-      position: 0,
-      duration: 0,
-      playing: false,
-      rate: 1,
-      expanded: false,
-      play: (episodeId, duration, at) => {
-        const s = get();
-        const same = s.episodeId === episodeId;
-        set({ episodeId, duration, playing: true, position: at ?? (same ? s.position : 0) });
-      },
-      toggle: () => set((s) => ({ playing: s.episodeId ? !s.playing : false })),
-      pause: () => set({ playing: false }),
-      seek: (sec) => set((s) => ({ position: Math.min(Math.max(0, sec), s.duration) })),
-      skip: (d) => set((s) => ({ position: Math.min(Math.max(0, s.position + d), s.duration) })),
-      setRate: (rate) => set({ rate }),
-      setExpanded: (expanded) => set({ expanded }),
-      tick: (dt) =>
-        set((s) => {
-          if (!s.playing) return s;
-          const next = s.position + dt * s.rate;
-          if (next >= s.duration) return { position: s.duration, playing: false };
-          return { position: next };
-        }),
-      close: () => set({ episodeId: null, playing: false, position: 0, expanded: false }),
-    }),
-    { name: "pw-player", storage, partialize: (s) => ({ episodeId: s.episodeId, position: s.position, duration: s.duration, rate: s.rate }) },
-  ),
-);
 
 // ---------------------------------------------------------------- Transient UI
 

@@ -18,6 +18,7 @@ npm run build && npm start   # production build with the service worker
 - Serwist service worker (`src/app/sw.ts`): offline app shell, `/offline` fallback, web-push handlers
 - Zustand for state (`src/lib/store.ts`), persisted to localStorage as the offline-first cache
 - Lucide icons, `html-to-image` for "Save as Image" and quote cards
+- Background sound (`src/lib/sound.ts`): 7 moods × 3 intensities, synthesised in the browser with an OfflineAudioContext into seamless 30 s WAV loops, played through a looping `<audio>` element with Media Session controls. No audio files, nothing to license.
 
 ## Map
 
@@ -31,11 +32,13 @@ npm run build && npm start   # production build with the service worker
 
 ## Prototype stand-ins (replaced in later milestones)
 
-- Playback is simulated (no audio in fixtures); Media Session wiring is real. → M4
 - Sign-in, verification and 2FA are mocked. → M2 (Supabase Auth)
 - PDFs, outbound links, photo uploads show a toast. → M3
 - Push permission is requested for real; delivery arrives with M8.
 
 ## Design decisions applied
+
+- **No podcast audio.** Podwiser is read-first: episodes open with "Start Reading", timestamps are static references into the original episode, and "Listen on the original source" links out. The only audio is optional background sound (Motivational, Reading, Deep Focus, Calm, Sleepy, Cozy Rain, Forest at Low / Medium / High, with a stop-after timer).
+- **Light mode only.** Home and Explore follow a Spotify-style layout: filter chips, large-cover shelves, topic mixes, and a colourful Browse All grid.
 
 One topic taxonomy everywhere; tagline "Listen. Learn. Take Action."; dark header inside episodes only; tab highlight follows where you came from; Playlists (private) vs Collections (public); bookmark icon = Save, timestamp saves = Moments; one resource-type list; Google Keep → share/copy; calendar via .ics + Google link; Apple sign-in on both auth screens; Log out added; Report/Block on community content; sample stats labelled as sample data.

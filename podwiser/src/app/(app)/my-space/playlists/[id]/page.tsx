@@ -1,10 +1,9 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { Globe, Lock, Play, Shuffle, Trash2 } from "lucide-react";
+import { BookOpen, Globe, ListPlus, Lock, Trash2 } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
 import { EpisodeRow, NotFound, ShareButton } from "@/components/episode";
-import { usePlay } from "@/components/player";
 import { Button, Cover, Empty, IconButton, LinkButton, Toggle } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
 import { minutes } from "@/lib/format";
@@ -18,7 +17,6 @@ export default function PlaylistDetail() {
   const setPlaylistPublic = useLibrary((s) => s.setPlaylistPublic);
   const enqueue = useLibrary((s) => s.enqueue);
   const toast = useUI((s) => s.toast);
-  const play = usePlay();
   if (!p) return <NotFound what="playlist" />;
   const eps = p.episodeIds.map((x) => getEpisode(x)!).filter(Boolean);
   const total = eps.reduce((n, e) => n + e.durationMin, 0);
@@ -50,16 +48,11 @@ export default function PlaylistDetail() {
         </div>
         {eps.length > 0 && (
           <div className="mt-5 grid grid-cols-2 gap-3">
-            <Button onClick={() => (play(eps[0].id), eps.slice(1).forEach((e) => enqueue(e.id)), toast("Playing; the rest is in your queue"))}>
-              <Play className="fill-current" /> Play all
-            </Button>
-            <Button variant="soft" onClick={() => {
-              const order = [...eps].sort(() => Math.random() - 0.5);
-              play(order[0].id);
-              order.slice(1).forEach((e) => enqueue(e.id));
-              toast("Shuffling");
-            }}>
-              <Shuffle /> Shuffle
+            <LinkButton href={`/episode/${eps[0].id}/summary`}>
+              <BookOpen /> Start reading
+            </LinkButton>
+            <Button variant="soft" onClick={() => (eps.forEach((e) => enqueue(e.id)), toast("Added to Up Next"))}>
+              <ListPlus /> Add all to Up Next
             </Button>
           </div>
         )}

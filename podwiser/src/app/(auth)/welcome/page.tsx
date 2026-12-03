@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BookOpen, CheckCircle2, Headphones, Lightbulb, Play, User, UserPlus } from "lucide-react";
+import { BookOpen, CheckCircle2, Headphones, Lightbulb, User, UserPlus } from "lucide-react";
 import { Button, LinkButton, Logo } from "@/components/ui";
 import { useSession } from "@/lib/store";
 
@@ -22,7 +22,7 @@ export default function Welcome() {
         <div className="absolute inset-4 rounded-full bg-brand-soft" />
         <Headphones className="relative h-32 w-32 text-brand" strokeWidth={1.5} />
         <span className="absolute left-1/2 top-1/2 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-[30%] items-center justify-center rounded-full bg-brand text-white">
-          <Play className="ml-0.5 h-5 w-5 fill-current" />
+          <BookOpen className="h-5 w-5" />
         </span>
         <BookOpen className="absolute left-0 top-6 h-12 w-12 rounded-xl bg-surface p-2 text-brand shadow-[var(--shadow-card)]" />
         <Lightbulb className="absolute right-2 top-0 h-12 w-12 text-[var(--tint-amber-fg)]" />

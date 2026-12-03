@@ -43,7 +43,7 @@ export default function AccountSettings() {
           <Card className="overflow-hidden">
             <ListRow icon={<Bell />} title="Notification Preferences" href="/settings/notifications" />
             <ListRow icon={<Sparkles />} title="Interests & Preferences" href="/settings/interests" />
-            <ListRow icon={<Palette />} title="Language & Appearance" href="/settings/appearance" />
+            <ListRow icon={<Palette />} title="Language & Display" href="/settings/appearance" />
             <ListRow icon={<Smartphone />} title="Install App" href="/install" />
           </Card>
         </section>

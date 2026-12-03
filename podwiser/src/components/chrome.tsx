@@ -3,33 +3,20 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, House, Search, Bookmark, Users, User, Compass } from "lucide-react";
+import { ArrowLeft, ChevronLeft, House, Search, Bookmark, Users, User } from "lucide-react";
 import { cn } from "@/lib/format";
-import { usePlayer, useSession, useUI } from "@/lib/store";
+import { useSession, useUI } from "@/lib/store";
+import { useSoundBarVisible } from "@/components/sound";
 import { Logo } from "@/components/ui";
 
-// ---------------------------------------------------------------- Theme + hydration
+// ---------------------------------------------------------------- Frame + hydration
 
-/** Applies appearance settings to <html> and waits for persisted state before rendering. */
+/** Light mode only. Applies the text-size setting and waits for persisted state before rendering. */
 export function AppFrame({ children }: { children: ReactNode }) {
-  const theme = useSession((s) => s.settings.theme);
   const textSize = useSession((s) => s.settings.textSize);
   const [ready, setReady] = useState(false);
 
   useEffect(() => setReady(true), []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const apply = () => {
-      const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      root.dataset.theme = dark ? "dark" : "light";
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#070e1f" : "#f3f6fc");
-    };
-    apply();
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, [theme]);
 
   useEffect(() => {
     document.documentElement.dataset.textSize = textSize;
@@ -60,7 +47,9 @@ export function Header({
   actions,
   className,
   sub,
+  wide,
 }: {
+  wide?: boolean;
   title?: ReactNode;
   variant?: "light" | "dark" | "plain";
   back?: boolean;
@@ -80,7 +69,7 @@ export function Header({
       )}
     >
       <div className="flex h-14 items-center gap-1 px-2">
-        <div className="flex w-[5.5rem] shrink-0 items-center">
+        <div className={cn("flex shrink-0 items-center", wide ? "w-[7.5rem]" : "w-[5.5rem]")}>
           {back && (
             <button type="button" onClick={goBack} aria-label="Back" className={cn("inline-flex h-10 w-10 items-center justify-center rounded-full", dark ? "hover:bg-white/10" : "hover:bg-surface-3")}>
               {dark ? <ArrowLeft className="h-5.5 w-5.5" /> : <ChevronLeft className="h-6 w-6" />}
@@ -88,7 +77,7 @@ export function Header({
           )}
         </div>
         <h1 className="min-w-0 flex-1 truncate text-center text-[1.05rem] font-bold">{title}</h1>
-        <div className="flex w-[5.5rem] shrink-0 items-center justify-end">{actions}</div>
+        <div className={cn("flex shrink-0 items-center justify-end", wide ? "w-[7.5rem]" : "w-[5.5rem]")}>{actions}</div>
       </div>
       {sub}
     </header>
@@ -114,7 +103,7 @@ export function BrandBar({ actions, dark }: { actions?: ReactNode; dark?: boolea
 type TabKey = "home" | "explore" | "myspace" | "community" | "profile";
 const TABS: { key: TabKey; href: string; label: string; icon: typeof House }[] = [
   { key: "home", href: "/home", label: "Home", icon: House },
-  { key: "explore", href: "/explore", label: "Explore", icon: Compass },
+  { key: "explore", href: "/explore", label: "Explore", icon: Search },
   { key: "myspace", href: "/my-space", label: "My Space", icon: Bookmark },
   { key: "community", href: "/community", label: "Community", icon: Users },
   { key: "profile", href: "/profile", label: "Profile", icon: User },
@@ -140,14 +129,14 @@ export function TabBar() {
   const active = own ?? lastTab;
 
   return (
-    <nav aria-label="Main" className="pb-safe fixed bottom-0 left-1/2 z-40 w-full max-w-[480px] -translate-x-1/2 border-t border-border bg-surface/95 backdrop-blur">
+    <nav aria-label="Main" className="pb-safe fixed bottom-0 left-1/2 z-40 w-full max-w-[480px] -translate-x-1/2 bg-gradient-to-t from-white from-60% to-white/85 backdrop-blur-sm">
       <ul className="grid h-16 grid-cols-5">
         {TABS.map(({ key, href, label, icon: I }) => {
           const on = key === active;
           return (
             <li key={key}>
-              <Link href={href} aria-current={on ? "page" : undefined} className={cn("flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition", on ? "text-brand" : "text-muted")}>
-                <I className={cn("h-[1.4rem] w-[1.4rem]", on && "fill-brand/15")} strokeWidth={on ? 2.4 : 2} />
+              <Link href={href} aria-current={on ? "page" : undefined} className={cn("flex h-full flex-col items-center justify-center gap-1 text-[11px] transition", on ? "font-bold text-text" : "font-medium text-subtle")}>
+                <I className={cn("h-[1.5rem] w-[1.5rem]", on && key !== "explore" && "fill-current")} strokeWidth={on ? (key === "explore" ? 3 : 2.2) : 1.9} />
                 {label}
               </Link>
             </li>
@@ -162,7 +151,7 @@ export function TabBar() {
 
 /** Standard page: reserves room for the tab bar and the docked mini-player. */
 export function Page({ children, className, tabs = true }: { children: ReactNode; className?: string; tabs?: boolean }) {
-  const hasPlayer = usePlayer((s) => !!s.episodeId);
+  const hasPlayer = useSoundBarVisible();
   return (
     <main className={cn(tabs ? (hasPlayer ? "pb-40" : "pb-24") : hasPlayer ? "pb-24" : "pb-8", className)}>
       {children}

@@ -1,27 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { Play } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
 import { MoreButton, channelOf } from "@/components/episode";
-import { usePlay } from "@/components/player";
 import { Cover, Empty } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
 import { date, ts } from "@/lib/format";
 import { useLibrary, useUI } from "@/lib/store";
 
-/** Saved moments (the mockup's "Bookmarks"): a timestamp plus the quote at that point. */
+/** Saved Quotes (the mockup's "Bookmarks"): a quote plus where it comes in the original episode. */
 export default function Moments() {
   const moments = useLibrary((s) => s.moments);
   const removeMoment = useLibrary((s) => s.removeMoment);
   const toast = useUI((s) => s.toast);
-  const play = usePlay();
   return (
     <Page>
-      <Header title="Moments" />
+      <Header title="Saved Quotes" />
       <div className="px-5 pt-3">
-        <p className="text-sm text-muted">Moments you saved while listening. Tap one to play from that point.</p>
-        {moments.length === 0 && <Empty title="No moments yet">Open the player and tap “Save moment” at any point.</Empty>}
+        <p className="text-sm text-muted">Quotes you saved from episodes, with where they come in the original.</p>
+        {moments.length === 0 && <Empty title="No saved quotes yet">Tap the bookmark on any quote in an episode’s Best Quotes.</Empty>}
         <ul className="mt-3 space-y-3">
           {moments.map((m) => {
             const e = getEpisode(m.episodeId);
@@ -39,10 +37,10 @@ export default function Moments() {
                         {e.title}
                       </Link>
                       <MoreButton
-                        label="Remove moment"
+                        label="Remove quote"
                         onClick={() => {
                           removeMoment(m.id);
-                          toast("Moment removed");
+                          toast("Quote removed");
                         }}
                       />
                     </div>
@@ -52,9 +50,9 @@ export default function Moments() {
                     </p>
                   </div>
                 </div>
-                <button type="button" onClick={() => play(e.id, m.ts)} className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-soft font-semibold text-brand">
-                  <Play className="h-4 w-4 fill-current" /> Play from {ts(m.ts)}
-                </button>
+                <Link href={`/episode/${e.id}`} className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-soft font-semibold text-brand">
+                  Open episode <ArrowRight className="h-4 w-4" />
+                </Link>
               </li>
             );
           })}

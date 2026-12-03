@@ -7,11 +7,11 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { getEpisode } from "@/data/episodes";
 import { channels, people } from "@/data/people";
 import { compact, cn, date } from "@/lib/format";
-import { useGuard, useLibrary, usePlayer, useUI } from "@/lib/store";
+import { useGuard, useLibrary, useUI } from "@/lib/store";
 import type { Episode } from "@/lib/types";
-import { Cover, IconButton, PlayCircle, Tag } from "@/components/ui";
+import { Cover, IconButton, Tag } from "@/components/ui";
 import { Header } from "@/components/chrome";
-import { usePlay } from "@/components/player";
+import { SoundButton } from "@/components/sound";
 
 export const channelOf = (e: Episode) => channels.find((c) => c.id === e.channelId);
 export const personName = (id: string) => people.find((p) => p.id === id)?.name ?? id;
@@ -55,14 +55,6 @@ export function ShareButton({ title, subtitle, url, quote, tone = "plain", label
   );
 }
 
-export function EpisodePlay({ episode, size = 40, tone = "brand" as const }: { episode: Episode; size?: number; tone?: "brand" | "white" | "soft" }) {
-  const play = usePlay();
-  const playing = usePlayer((s) => s.episodeId === episode.id && s.playing);
-  const toggle = usePlayer((s) => s.toggle);
-  const current = usePlayer((s) => s.episodeId === episode.id);
-  return <PlayCircle size={size} tone={tone} playing={playing} label={`Play ${episode.title}`} onClick={() => (current ? toggle() : play(episode.id))} />;
-}
-
 // ---------------------------------------------------------------- Cards
 
 export function EpisodeRow({ episode, meta, right, quote, className }: { episode: Episode; meta?: ReactNode; right?: ReactNode; quote?: string; className?: string }) {
@@ -79,7 +71,7 @@ export function EpisodeRow({ episode, meta, right, quote, className }: { episode
         <p className="mt-0.5 truncate text-sm text-muted">{ch?.name}</p>
         <p className="mt-0.5 text-xs text-subtle">{meta ?? <>{episode.durationMin} min · {date(episode.publishedAt, { year: false })}</>}</p>
       </div>
-      <div className="relative z-10 flex items-center">{right ?? <EpisodePlay episode={episode} size={38} tone="soft" />}</div>
+      <div className="relative z-10 flex items-center">{right ?? <SaveButton episodeId={episode.id} />}</div>
     </div>
   );
 }
@@ -112,8 +104,8 @@ export function HeroCard({ episode }: { episode: Episode }) {
           <p className="mt-1 text-sm text-white/85">{episode.durationMin} min · Key Takeaways</p>
           <p className="mt-1 line-clamp-1 text-sm italic text-white/85">&ldquo;{episode.leadTakeaway}&rdquo;</p>
         </div>
-        <div className="relative z-10">
-          <EpisodePlay episode={episode} size={48} tone="white" />
+        <div className="relative z-10 rounded-full bg-white text-[#0e1b33]">
+          <SaveButton episodeId={episode.id} />
         </div>
       </div>
     </div>
@@ -199,11 +191,13 @@ export function EpisodeHeader({ episode, title, save = true, extra }: { episode:
   return (
     <Header
       variant="dark"
+      wide
       backHref="/home"
       title={title ?? episode.title}
       actions={
         <>
           {extra}
+          <SoundButton tone="onDark" />
           {save && <SaveButton episodeId={episode.id} tone="onDark" />}
           <ShareButton tone="onDark" title={episode.title} subtitle={channelOf(episode)?.name} url={`/episode/${episode.id}`} />
         </>

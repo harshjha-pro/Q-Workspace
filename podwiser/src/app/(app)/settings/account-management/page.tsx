@@ -70,7 +70,7 @@ export default function AccountManagement() {
             onClick={() => {
               try {
                 localStorage.removeItem("pw-library");
-                localStorage.removeItem("pw-player");
+                localStorage.removeItem("pw-sound");
               } catch {
                 /* ignore */
               }

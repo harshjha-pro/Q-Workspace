@@ -2,15 +2,15 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, GripVertical, Headphones, Plus, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronUp, GripVertical, Plus, X } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
-import { EpisodePlay, channelOf } from "@/components/episode";
+import { channelOf } from "@/components/episode";
 import { Cover, Empty, IconButton, LinkButton } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
 import { cn } from "@/lib/format";
 import { useLibrary } from "@/lib/store";
 
-/** Podcast Queue: drag the handle (pointer) or use the arrow buttons (keyboard) to reorder. */
+/** Up Next: episodes to read next. Drag the handle (pointer) or use the arrows (keyboard) to reorder. */
 export default function PodcastQueue() {
   const queue = useLibrary((s) => s.queue);
   const moveInQueue = useLibrary((s) => s.moveInQueue);
@@ -30,12 +30,12 @@ export default function PodcastQueue() {
 
   return (
     <Page>
-      <Header title="Podcast Queue" />
+      <Header title="Up Next" />
       <div className="px-5 pt-3">
         <p className="flex items-center gap-2 text-muted">
-          <Headphones className="h-5 w-5" /> Your next episodes, ready to listen
+          <BookOpen className="h-5 w-5" /> Your next episodes, ready to read
         </p>
-        {queue.length === 0 && <Empty title="Your queue is empty" action={<LinkButton href="/home">Find something to listen to</LinkButton>} />}
+        {queue.length === 0 && <Empty title="Nothing up next" action={<LinkButton href="/home">Find something to read</LinkButton>} />}
         <ul className="mt-3 space-y-2" onPointerMove={(e) => drag !== null && onMove(e.clientY)}>
           {queue.map((id, i) => {
             const e = getEpisode(id);
@@ -81,8 +81,7 @@ export default function PodcastQueue() {
                     <ChevronDown />
                   </IconButton>
                 </div>
-                <EpisodePlay episode={e} size={34} />
-                <IconButton label={`Remove ${e.title} from queue`} className="h-8 w-8" onClick={() => dequeue(id)}>
+                <IconButton label={`Remove ${e.title} from Up Next`} className="h-8 w-8" onClick={() => dequeue(id)}>
                   <X className="text-muted" />
                 </IconButton>
               </li>

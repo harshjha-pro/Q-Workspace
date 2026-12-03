@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Header, Page } from "@/components/chrome";
-import { EpisodePlay, EpisodeRow, MoreButton } from "@/components/episode";
+import { EpisodeRow, MoreButton } from "@/components/episode";
 import { Sheet } from "@/components/sheets";
 import { Button, Empty, PillTabs } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
@@ -43,10 +43,7 @@ export default function SavedEpisodes() {
                 episode={e}
                 meta={<>{e.durationMin} min · Saved {date(s.at, { year: false })}</>}
                 right={
-                  <div className="flex items-center">
-                    <EpisodePlay episode={e} size={34} tone="soft" />
-                    <MoreButton onClick={() => setMenu(e.id)} />
-                  </div>
+                  <MoreButton onClick={() => setMenu(e.id)} />
                 }
               />
             );
@@ -61,11 +58,11 @@ export default function SavedEpisodes() {
               block
               onClick={() => {
                 enqueue(target.id);
-                toast("Added to queue");
+                toast("Added to Up Next");
                 setMenu(null);
               }}
             >
-              Add to Queue
+              Add to Up Next
             </Button>
             <p className="pt-2 text-sm font-semibold text-muted">Add to playlist</p>
             {playlists.map((p) => (

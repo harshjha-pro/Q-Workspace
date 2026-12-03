@@ -10,14 +10,14 @@ import { Button, Cover, Empty, IconLink } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
 import { ts } from "@/lib/format";
 import { ago } from "@/lib/lookup";
-import { useLibrary, useUI, usePlayer } from "@/lib/store";
+import { useLibrary, useUI } from "@/lib/store";
 import { shareOrCopyText } from "@/lib/ics";
 
 export default function MyNotes() {
   const notes = useLibrary((s) => s.notes);
   const removeNote = useLibrary((s) => s.removeNote);
   const toast = useUI((s) => s.toast);
-  const current = usePlayer((s) => s.episodeId);
+  const current = useLibrary((s) => s.history.at(-1)?.id);
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export default function MyNotes() {
       />
       <div className="px-5 pt-3">
         {searching && <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" aria-label="Search notes" className="mb-2 h-11 w-full rounded-full border border-border bg-surface px-4 outline-none focus:border-brand" />}
-        {list.length === 0 && <Empty icon="clipboard" title="No notes yet">Add notes from any episode while you listen.</Empty>}
+        {list.length === 0 && <Empty icon="clipboard" title="No notes yet">Add notes from any episode while you read.</Empty>}
         <ul className="divide-y divide-border">
           {list.map((n) => {
             const e = getEpisode(n.episodeId);

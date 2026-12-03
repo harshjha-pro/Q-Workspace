@@ -24,9 +24,9 @@ export default function MySpaceDashboard() {
     { href: "/my-space/takeaways", label: "Takeaways", icon: Lightbulb },
     { href: "/my-space/notes", label: "My Notes", icon: FileText },
     { href: "/my-space/checklists", label: "Checklists", icon: CheckSquare },
-    { href: "/my-space/moments", label: "Moments", icon: Bookmark },
+    { href: "/my-space/moments", label: "Quotes", icon: Bookmark },
     { href: "/my-space/playlists", label: "Playlists", icon: ListMusic },
-    { href: "/my-space/queue", label: `Queue (${queue.length})`, icon: Clock },
+    { href: "/my-space/queue", label: `Up Next (${queue.length})`, icon: Clock },
     { href: "/my-space/goals", label: "Goals", icon: Target },
   ];
 
@@ -56,7 +56,7 @@ export default function MySpaceDashboard() {
           <div className="mt-3 grid grid-cols-3">
             <Stat n={history.length} label="Episodes" />
             <Stat n={savedTakeaways.length} label="Takeaways" />
-            <Stat n={`${Math.floor(totalMin / 60)}h ${totalMin % 60}m`} label="Listening" />
+            <Stat n={`${Math.floor(totalMin / 60)}h ${totalMin % 60}m`} label="Reading" />
           </div>
           <div className="mt-4">
             <WeekBars values={weekMinutes} labels={DAYS} />
@@ -67,7 +67,7 @@ export default function MySpaceDashboard() {
           <Link href={`/episode/${cont.id}`} className="mt-4 flex items-center gap-3 rounded-2xl bg-brand p-3 text-white shadow-[0_8px_24px_-10px_rgba(30,111,232,0.8)]">
             <Cover art={cont.cover} className="h-14 w-14" rounded="rounded-xl" />
             <span className="flex-1">
-              <span className="block text-lg font-bold">Continue Learning</span>
+              <span className="block text-lg font-bold">Continue Reading</span>
               <span className="text-sm text-white/85">{cont.title}</span>
             </span>
             <ChevronRight className="h-6 w-6" />

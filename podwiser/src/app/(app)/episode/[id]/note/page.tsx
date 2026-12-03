@@ -9,30 +9,29 @@ import { EpisodeHeader, NotFound } from "@/components/episode";
 import { Button, Cover, LinkButton, Empty, Select } from "@/components/ui";
 import { getEpisode } from "@/data/episodes";
 import { ts } from "@/lib/format";
-import { useLibrary, usePlayer, useSession, useUI } from "@/lib/store";
+import { useLibrary, useSession, useUI } from "@/lib/store";
 
 const MAX = 1000;
 
-/** Add Your Own Podcast Notes. The timestamp defaults to where the player is now. */
+/** Add Your Own Podcast Notes. A note can point at a chapter of the original episode. */
 export default function AddNote() {
   const { id } = useParams<{ id: string }>();
   const ep = getEpisode(id);
   const status = useSession((s) => s.status);
-  const position = usePlayer((s) => (s.episodeId === id ? Math.floor(s.position) : 0));
   const allNotes = useLibrary((s) => s.notes);
   const notes = allNotes.filter((n) => n.episodeId === id);
   const addNote = useLibrary((s) => s.addNote);
   const toast = useUI((s) => s.toast);
   const [body, setBody] = useState("");
-  const [stamp, setStamp] = useState<"now" | "none" | number>("now");
+  const [stamp, setStamp] = useState<"none" | number>("none");
   if (!ep) return <NotFound />;
-  const tsValue = stamp === "now" ? position : stamp === "none" ? undefined : stamp;
+  const tsValue = stamp === "none" ? undefined : stamp;
 
   if (status !== "user")
     return (
       <Page>
         <EpisodeHeader episode={ep} title="My Notes" save={false} />
-        <Empty icon="clipboard" title="Write notes while you listen" action={<LinkButton href="/signup">Create a free account</LinkButton>}>
+        <Empty icon="clipboard" title="Write notes while you read" action={<LinkButton href="/signup">Create a free account</LinkButton>}>
           Notes are saved to My Space and work offline.
         </Empty>
       </Page>
@@ -84,20 +83,19 @@ export default function AddNote() {
           </p>
           <label className="mt-2 flex items-center gap-3 rounded-xl border border-border px-3 py-2">
             <Clock className="h-5 w-5 text-muted" />
-            <span className="flex-1 font-medium">Add Timestamp</span>
+            <span className="flex-1 font-medium">Link to chapter</span>
             <Select
               aria-label="Timestamp"
               value={String(stamp)}
-              onChange={(e) => setStamp(e.target.value === "now" || e.target.value === "none" ? (e.target.value as "now" | "none") : Number(e.target.value))}
+              onChange={(e) => setStamp(e.target.value === "none" ? "none" : Number(e.target.value))}
               className="w-36 border-0 py-1 text-right font-semibold focus:ring-0"
             >
-              <option value="now">{ts(position)} (now)</option>
+              <option value="none">No chapter</option>
               {ep.chapters.map((c) => (
                 <option key={c.start} value={c.start}>
                   {ts(c.start)} {c.title}
                 </option>
               ))}
-              <option value="none">No timestamp</option>
             </Select>
           </label>
           <Button type="submit" block size="lg" className="mt-4" disabled={!body.trim()}>

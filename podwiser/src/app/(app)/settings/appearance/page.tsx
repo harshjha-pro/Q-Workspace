@@ -1,24 +1,26 @@
 "use client";
 
-import { Globe, Moon, Sun, SunMoon } from "lucide-react";
+import { Globe, Headphones } from "lucide-react";
 import { Header, Page } from "@/components/chrome";
-import { Card, Select, Toggle } from "@/components/ui";
+import { Button, Select } from "@/components/ui";
 import { cn } from "@/lib/format";
-import { useSession, type TextSize, type Theme } from "@/lib/store";
+import { getMood, INTENSITIES } from "@/lib/moods";
+import { setIntensity, useSound } from "@/lib/sound";
+import { useSession, type TextSize } from "@/lib/store";
 
 const SIZES: TextSize[] = ["sm", "md", "lg", "xl"];
 
-export default function LanguageAppearance() {
+/** Language, text size and background-sound defaults. Podwiser is light mode only. */
+export default function LanguageDisplay() {
   const settings = useSession((s) => s.settings);
   const setSetting = useSession((s) => s.setSetting);
-  const themes: { v: Theme; label: string; I: typeof Sun }[] = [
-    { v: "light", label: "Light", I: Sun },
-    { v: "dark", label: "Dark", I: Moon },
-    { v: "system", label: "System", I: SunMoon },
-  ];
+  const intensity = useSound((s) => s.intensity);
+  const mood = useSound((s) => s.mood);
+  const openSheet = useSound((s) => s.openSheet);
+
   return (
     <Page>
-      <Header title="Language & Appearance" />
+      <Header title="Language & Display" />
       <div className="space-y-6 px-5 pt-4">
         <section>
           <h2 className="mb-2 font-bold">Language</h2>
@@ -31,24 +33,6 @@ export default function LanguageAppearance() {
             </Select>
           </div>
           <p className="mt-1 text-xs text-subtle">Episode content is published in English first.</p>
-        </section>
-
-        <section>
-          <h2 className="mb-2 font-bold">Appearance</h2>
-          <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Theme">
-            {themes.map(({ v, label, I }) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={settings.theme === v}
-                onClick={() => setSetting("theme", v)}
-                className={cn("flex flex-col items-center gap-2 rounded-2xl border-2 py-4 text-sm font-semibold", settings.theme === v ? "border-brand bg-brand-softer text-brand" : "border-border bg-surface")}
-              >
-                <I className="h-6 w-6" /> {label}
-              </button>
-            ))}
-          </div>
         </section>
 
         <section>
@@ -67,24 +51,30 @@ export default function LanguageAppearance() {
             />
             <span className="text-2xl font-semibold">Aa</span>
           </div>
-          <p className="mt-2 text-sm text-muted">Preview: The quick brown fox listens to a podcast.</p>
+          <p className="mt-2 text-sm text-muted">Preview: The quick brown fox reads a podcast summary.</p>
         </section>
 
         <section>
-          <h2 className="mb-2 font-bold">Playback Preferences</h2>
-          <Card className="divide-y divide-border">
-            <div className="flex items-center justify-between p-4">
-              <span>Auto-play next episode</span>
-              <Toggle checked={settings.autoplay} onChange={(v) => setSetting("autoplay", v)} label="Auto-play next episode" />
-            </div>
-            <div className="flex items-center justify-between p-4">
-              <span>
-                Play in background
-                <span className="block text-xs text-muted">Not available for YouTube-only episodes</span>
-              </span>
-              <Toggle checked={settings.background} onChange={(v) => setSetting("background", v)} label="Play in background" />
-            </div>
-          </Card>
+          <h2 className="mb-1 font-bold">Background Sound</h2>
+          <p className="mb-3 text-sm text-muted">Ambient moods to play while you read. Podwiser doesn&apos;t play podcast audio.</p>
+          <p className="mb-2 text-sm font-semibold">Default intensity</p>
+          <div role="radiogroup" aria-label="Default intensity" className="grid grid-cols-3 rounded-full bg-surface-3 p-1">
+            {INTENSITIES.map((i) => (
+              <button
+                key={i.value}
+                type="button"
+                role="radio"
+                aria-checked={intensity === i.value}
+                onClick={() => setIntensity(i.value)}
+                className={cn("h-10 rounded-full text-sm font-bold transition", intensity === i.value ? "bg-surface text-brand shadow-sm" : "text-muted")}
+              >
+                {i.label}
+              </button>
+            ))}
+          </div>
+          <Button variant="soft" block className="mt-4" onClick={openSheet}>
+            <Headphones /> {mood ? `Now: ${getMood(mood).name}. Change mood` : "Choose a mood"}
+          </Button>
         </section>
       </div>
     </Page>

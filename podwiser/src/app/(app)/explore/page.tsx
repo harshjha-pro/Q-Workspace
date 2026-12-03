@@ -1,91 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Search } from "lucide-react";
-import { BrandBar, Page, SearchLink } from "@/components/chrome";
-import { Cover, IconLink, IconTile, Section } from "@/components/ui";
-import { learningPaths } from "@/data/episodes";
-import { getTopic, popularTopicSlugs, topics, trendingTopicTiles } from "@/data/topics";
-import { minutes } from "@/lib/format";
+import { Search } from "lucide-react";
+import { Page } from "@/components/chrome";
+import { Icon } from "@/components/icon";
+import { BellLink, BrowseTile, MeAvatar, VIVID } from "@/components/shelf";
+import { Cover } from "@/components/ui";
+import { learningPaths, published } from "@/data/episodes";
+import { topics, trendingTopicTiles } from "@/data/topics";
+import { useSound } from "@/lib/sound";
+import type { CoverArt } from "@/lib/types";
 
+/** Explore, modelled on Spotify Search: search bar, "Discover something new", Browse all. */
 export default function Explore() {
+  const openSheet = useSound((s) => s.openSheet);
+  const newest = [...published].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const popular = [...published].sort((a, b) => b.views - a.views);
+  const featured = published.find((e) => e.featured)!;
+  const firstFor = (slug: string): CoverArt | undefined => published.find((e) => e.topic === slug)?.cover;
+
+  const discover = [
+    { tag: "#startups", slug: "entrepreneurship", art: { palette: "sunset", icon: "rocket" } as CoverArt },
+    { tag: "#ai", slug: "ai", art: { palette: "purple", icon: "brain" } as CoverArt },
+    { tag: "#habits", slug: "self-improvement", art: { palette: "forest", icon: "sprout" } as CoverArt },
+    ...trendingTopicTiles.map((t) => ({ tag: `#${t.title.toLowerCase().replace(/\s+/g, "")}`, slug: t.slug, art: { palette: t.palette, icon: t.icon } as CoverArt })),
+  ];
+
+  const special = [
+    { title: "Background Sounds", color: "#0D73EC", icon: "headphones", onClick: openSheet },
+    { title: "Learning Paths", color: "#148A08", href: "/explore/paths", art: learningPaths[0].cover },
+    { title: "New Releases", color: "#8D67AB", href: "/search?sort=newest", art: newest[0].cover },
+    { title: "Trending", color: "#E8115B", href: "/search?sort=popular", art: popular[0].cover },
+    { title: "Editor's Picks", color: "#BA5D07", href: "/search?sort=featured", art: featured.cover },
+    { title: "Guests & Shows", color: "#477D95", href: "/explore/people", icon: "users" },
+  ];
+
   return (
     <Page>
-      <BrandBar
-        actions={
-          <>
-            <IconLink href="/search" label="Search">
-              <Search />
-            </IconLink>
-            <IconLink href="/notifications" label="Notifications">
-              <Bell />
-            </IconLink>
-          </>
-        }
-      />
-      <div className="px-5">
-        <h1 className="mt-2 text-[2rem] font-extrabold tracking-tight">Explore Topics</h1>
-        <p className="mt-1 text-muted">Dive into topics that matter to you</p>
-        <SearchLink className="mt-4" placeholder="Search topics..." />
+      <header className="pt-safe sticky top-0 z-30 bg-white/95 backdrop-blur">
+        <div className="flex h-16 items-center gap-3 px-4">
+          <MeAvatar />
+          <h1 className="flex-1 text-[1.6rem] font-extrabold tracking-tight">Explore</h1>
+          <BellLink />
+        </div>
+        <div className="px-4 pb-3">
+          <Link href="/search" className="flex h-12 items-center gap-3 rounded-lg bg-surface-3 px-4 font-semibold text-muted">
+            <Search className="h-6 w-6 text-text" strokeWidth={2.4} />
+            What do you want to learn about?
+          </Link>
+        </div>
+      </header>
 
-        <Section title="Popular Categories" href="#all-topics">
-          <div className="grid grid-cols-3 gap-3">
-            {popularTopicSlugs.map((slug) => {
-              const t = getTopic(slug)!;
-              return (
-                <Link key={slug} href={`/explore/topic/${slug}`} className="flex flex-col items-center gap-2 rounded-2xl bg-surface p-3 text-center shadow-[var(--shadow-card)]">
-                  <IconTile icon={t.icon} tint={t.tint} />
-                  <span className="text-sm font-semibold leading-tight">{t.name}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </Section>
+      <section className="mt-3">
+        <h2 className="px-5 text-lg font-extrabold tracking-tight">Discover something new</h2>
+        <div className="no-scrollbar mt-3 flex snap-x gap-3 overflow-x-auto scroll-px-5 px-5">
+          {discover.map((d) => (
+            <Link key={d.tag} href={`/explore/topic/${d.slug}`} className="relative aspect-[9/15] w-[7.5rem] shrink-0 snap-start overflow-hidden rounded-lg">
+              <Cover art={d.art} className="absolute inset-0 h-full w-full" rounded="rounded-none" iconClass="h-12 w-12 -translate-y-6" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+              <span className="absolute bottom-2.5 left-2.5 text-sm font-bold text-white">{d.tag}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
-        <Section title="Trending Topics">
-          <div className="no-scrollbar -mx-5 flex gap-3 overflow-x-auto px-5">
-            {trendingTopicTiles.map((t) => (
-              <Link key={t.title} href={`/explore/topic/${t.slug}`} className="w-40 shrink-0 overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)]">
-                <Cover art={{ palette: t.palette, icon: t.icon }} className="h-24 w-full" rounded="rounded-none" iconClass="h-10 w-10" />
-                <div className="p-3">
-                  <p className="font-bold leading-tight">{t.title}</p>
-                  <p className="mt-0.5 text-xs text-muted">{t.episodes} episodes</p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="Beginner Starter Paths" href="/explore/paths">
-          <div className="space-y-3">
-            {learningPaths.slice(0, 2).map((p) => (
-              <Link key={p.id} href={`/explore/paths/${p.id}`} className="flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-[var(--shadow-card)]">
-                <Cover art={p.cover} className="h-16 w-16" rounded="rounded-xl" iconClass="h-8 w-8" />
-                <div className="min-w-0">
-                  <p className="font-bold">{p.title}</p>
-                  <p className="text-sm text-muted">
-                    {p.level} · {p.episodeIds.length} episodes · {minutes(p.durationMin)}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="All Topics" className="scroll-mt-20">
-          <div id="all-topics" className="grid grid-cols-2 gap-2.5">
-            {topics.map((t) => (
-              <Link key={t.slug} href={`/explore/topic/${t.slug}`} className="flex items-center gap-3 rounded-2xl bg-surface p-2.5 shadow-[var(--shadow-card)]">
-                <IconTile icon={t.icon} tint={t.tint} size="sm" />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{t.name}</span>
-                  <span className="block text-xs text-muted">{t.episodeCount.toLocaleString()} episodes</span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        </Section>
-      </div>
+      <section className="mt-7 px-5">
+        <h2 className="text-lg font-extrabold tracking-tight">Browse all</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          {special.map((t) => (
+            <BrowseTile key={t.title} title={t.title} color={t.color} href={t.href} onClick={t.onClick} art={t.art} icon={t.icon} />
+          ))}
+          {topics.map((t, i) => (
+            <BrowseTile key={t.slug} href={`/explore/topic/${t.slug}`} title={t.name} color={VIVID[i % VIVID.length]} art={firstFor(t.slug) ?? t.cover} />
+          ))}
+        </div>
+        <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-subtle">
+          <Icon name="sparkles" className="h-3.5 w-3.5" /> {topics.length} topics · {published.length} episodes in this preview
+        </p>
+      </section>
     </Page>
   );
 }
