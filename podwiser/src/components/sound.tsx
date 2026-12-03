@@ -36,6 +36,31 @@ export function SoundButton({ tone = "plain", className }: { tone?: "plain" | "o
   );
 }
 
+/** "Read with a mood" button for the Home/Explore header (left of the bell). */
+export function MoodButton() {
+  const open = useSound((s) => s.openSheet);
+  const mood = useSound((s) => s.mood);
+  const status = useSound((s) => s.status);
+  const m = mood && status !== "idle" ? getMood(mood) : null;
+  return (
+    <button
+      type="button"
+      onClick={open}
+      aria-label={m ? `Read with a mood: ${m.name}, ${status === "playing" ? "playing" : status === "loading" ? "loading" : "paused"}` : "Read with a mood"}
+      title="Read with a mood"
+      className={cn("relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition", m ? "" : "hover:bg-surface-3")}
+      style={m ? { background: m.color, color: m.ink } : undefined}
+    >
+      {m ? <Icon name={m.icon} className="h-5 w-5" /> : <Headphones className="h-[1.35rem] w-[1.35rem]" />}
+      {m && (
+        <span className="absolute -bottom-0.5 -right-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-text text-white ring-2 ring-white">
+          <Eq on={status === "playing"} className="h-2 gap-[1px] [&>span]:w-[2px]" />
+        </span>
+      )}
+    </button>
+  );
+}
+
 /** Spotify "station"-style card for a mood. Tap to play; tap again to pause. */
 export function MoodCard({ mood, size = "lg" }: { mood: Mood; size?: "lg" | "sm" }) {
   const current = useSound((s) => s.mood === mood.id);
@@ -117,7 +142,7 @@ export function SoundSheet() {
   const current = mood ? getMood(mood) : null;
 
   return (
-    <Sheet open={sheet} onClose={closeSheet} title="Background sound">
+    <Sheet open={sheet} onClose={closeSheet} title="Read with a mood">
       <p className="-mt-2 text-sm text-muted">Play an ambient mood while you read. Podwiser doesn&apos;t play podcast audio; use “Listen on original source” on any episode for that.</p>
 
       <p className="mt-5 mb-2 text-sm font-bold">Mood</p>

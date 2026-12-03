@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { Page } from "@/components/chrome";
 import { Icon } from "@/components/icon";
 import { BellLink, BrowseTile, MeAvatar, VIVID } from "@/components/shelf";
+import { MoodButton } from "@/components/sound";
 import { Cover } from "@/components/ui";
 import { learningPaths, published } from "@/data/episodes";
 import { topics, trendingTopicTiles } from "@/data/topics";
@@ -41,6 +42,7 @@ export default function Explore() {
         <div className="flex h-16 items-center gap-3 px-4">
           <MeAvatar />
           <h1 className="flex-1 text-[1.6rem] font-extrabold tracking-tight">Explore</h1>
+          <MoodButton />
           <BellLink />
         </div>
         <div className="px-4 pb-3">

@@ -4,15 +4,14 @@ import { useState } from "react";
 import { Page } from "@/components/chrome";
 import { channelOf, personName } from "@/components/episode";
 import { BellLink, BigCard, FilterChips, MeAvatar, MixCard, PersonCircle, RecentTile, Shelf } from "@/components/shelf";
-import { MoodCard } from "@/components/sound";
+import { MoodButton } from "@/components/sound";
 import { getEpisode, learningPaths, published } from "@/data/episodes";
 import { channels, people } from "@/data/people";
 import { getTopic, topics } from "@/data/topics";
-import { MOODS } from "@/lib/moods";
 import { useLibrary, useSession } from "@/lib/store";
 import type { Episode } from "@/lib/types";
 
-type Filter = "all" | "episodes" | "learning" | "people" | "moods";
+type Filter = "all" | "episodes" | "learning" | "people";
 
 const names = (e: Episode) => {
   const n = [...e.guestIds, ...e.hostIds].map(personName);
@@ -63,9 +62,9 @@ export default function Home() {
               { value: "episodes", label: "Episodes" },
               { value: "learning", label: "Learning" },
               { value: "people", label: "People" },
-              { value: "moods", label: "Moods" },
             ]}
           />
+          <MoodButton />
           <BellLink />
         </div>
       </header>
@@ -82,14 +81,6 @@ export default function Home() {
         <Shelf title="Fresh This Week" href="/search?sort=newest" className={filter === "all" && status === "user" ? "mt-7" : "mt-3"}>
           {fresh.map((e) => (
             <BigCard key={e.id} href={`/episode/${e.id}`} art={e.cover} title={e.title} caption={names(e)} />
-          ))}
-        </Shelf>
-      )}
-
-      {show("moods") && (
-        <Shelf title="Read With a Mood">
-          {MOODS.map((m) => (
-            <MoodCard key={m.id} mood={m} />
           ))}
         </Shelf>
       )}
