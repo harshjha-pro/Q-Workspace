@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Headphones, Loader2, Pause, Play, Square, Timer } from "lucide-react";
+import { Headphones, Loader2, Pause, Play, Square, Timer, X } from "lucide-react";
 import { Icon } from "@/components/icon";
 import { Sheet } from "@/components/sheets";
 import { cn } from "@/lib/format";
@@ -200,7 +200,7 @@ export function SoundBar() {
   const m = getMood(mood);
   return (
     <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-full max-w-[480px] -translate-x-1/2 px-2 pb-1.5">
-      <div className="flex items-center gap-3 rounded-xl p-2 pr-2.5 shadow-[var(--shadow-pop)]" style={{ background: m.color, color: m.ink }}>
+      <div className="flex items-center gap-2 rounded-xl p-2 shadow-[var(--shadow-pop)]" style={{ background: m.color, color: m.ink }}>
         <button type="button" onClick={openSheet} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Open background sound">
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/40">
             <Icon name={m.icon} className="h-5 w-5" />
@@ -214,6 +214,9 @@ export function SoundBar() {
         </button>
         <button type="button" aria-label={status === "playing" ? "Pause background sound" : "Play background sound"} onClick={() => (status === "playing" ? pauseSound() : resumeSound())} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#0e1b33]">
           {status === "loading" ? <Loader2 className="h-5 w-5 animate-spin" /> : status === "playing" ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}
+        </button>
+        <button type="button" aria-label="Stop and close background sound" title="Stop and close" onClick={stopSound} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/10 text-current hover:bg-black/15">
+          <X className="h-5 w-5" strokeWidth={2.5} />
         </button>
       </div>
     </div>
