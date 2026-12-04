@@ -298,7 +298,7 @@ export interface Classified extends Base {
 }
 
 export interface Enquiry extends Base {
-  targetType: 'business' | 'provider' | 'property' | 'classified' | 'institution' | 'healthcare' | 'vendor' | 'professional' | 'finance' | 'b2b' | 'agent' | 'courier' | 'transport';
+  targetType: 'business' | 'provider' | 'property' | 'classified' | 'institution' | 'healthcare' | 'vendor' | 'professional' | 'finance' | 'b2b' | 'agent' | 'courier' | 'transport' | 'helpline';
   targetId: ID;
   targetName: string;
   ownerId?: ID;

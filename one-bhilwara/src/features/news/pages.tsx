@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Bookmark, BookmarkCheck, Car, Check, CheckCheck, CloudSun, Construction, Droplets, Landmark, Thermometer, Wind, Zap, ChevronDown, ChevronRight, ChevronsUp, ChevronUp, ExternalLink, Fuel, Headphones, Heart, Mic, Pause, Play, Radio, RotateCcw, Share2, Siren, SlidersHorizontal, Trophy } from 'lucide-react';
+import { Ambulance, BedDouble, Beef, Baby, Bookmark, BookmarkCheck, Brain, Car, CloudLightning, Droplet, Flame, HeartHandshake, PawPrint, Phone, Pill, Search, Shield, ShieldAlert, ShieldCheck, ShoppingBag, Stethoscope, TrainFront, TreePine, Truck, UserSearch, Worm, Check, CheckCheck, CloudSun, Construction, Droplets, Landmark, Thermometer, Wind, Zap, ChevronDown, ChevronRight, ChevronsUp, ChevronUp, ExternalLink, Fuel, Headphones, Heart, Mic, Pause, Play, Radio, RotateCcw, Share2, Siren, SlidersHorizontal, Trophy } from 'lucide-react';
 import type { Article, CivicAlert, Match, Podcast } from '@/types/models';
 import { LOCALITIES, localityName, newsCategoryName } from '@/config/catalog';
 import { matches as seedMatches, podcasts as seedPodcasts, prices as seedPrices } from '@/data/seed/content';
@@ -9,11 +9,12 @@ import { isSaved, toggleSave } from '@/services/domain/common';
 import { repo } from '@/services/store';
 import { ArticleCard } from '@/components/cards';
 import { CityScene } from '@/components/illustrations';
-import { CommentsThread, ReportButton, SaveButton, ShareButton, useRequireAuth } from '@/components/shared';
+import { CommentsThread, EnquiryButton, ReportButton, SaveButton, ShareButton, useRequireAuth } from '@/components/shared';
 import { Badge, Button, cx, DemoBadge, EmptyState, LinkButton, MetaLine, Notice, PageHeader, Skeleton, StatusPill } from '@/components/ui/primitives';
 import { Dialog, Tabs, useUI } from '@/components/ui/overlay';
 import { durationMMSS, formatDate, formatDateTime, formatINR, formatTime, timeAgo } from '@/utils/format';
 import { aqiBand, getConditions, type Conditions } from '@/services/adapters/weather';
+import { HELPLINE_GROUPS, HELPLINES, type Helpline, type HelplineGroup } from '@/config/emergency';
 import NotFound from '@/app/NotFound';
 import { sessionStore } from '@/services/session';
 
@@ -146,6 +147,7 @@ export function NewsPage() {
               className={cx('min-h-10 rounded-full text-[13px] font-bold transition-colors', section.id === x.id ? 'bg-brand text-white shadow' : 'text-ink hover:bg-page')}>{label(x)}</button>
           ))}
         </div>
+        <Link to="/news?section=civic&view=contacts" className="grid size-11 shrink-0 place-items-center rounded-full bg-danger text-xs font-extrabold text-white shadow-sm hover:bg-red-700" aria-label="Emergency contacts">SOS</Link>
         <button type="button" onClick={() => setOptions(true)} className="relative grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white shadow-sm hover:border-brand/40" aria-label="News options" aria-haspopup="dialog">
           <SlidersHorizontal className="size-5" aria-hidden />
           {unreadOnly && <span className="absolute right-1.5 top-1.5 size-2.5 rounded-full bg-brand ring-2 ring-white" aria-hidden />}
@@ -290,6 +292,79 @@ function CaughtUp({ empty, unreadOnly, others, onRestart, onShowRead, onSection,
 
 /** Civic alerts & city updates: live conditions (temperature, AQI) plus electricity, water, VIP-visit, road and notice updates. */
 function CivicUpdates() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'contacts' ? 'contacts' : 'updates';
+  const setView = (v: 'updates' | 'contacts') => { const p = new URLSearchParams(params); if (v === 'contacts') p.set('view', v); else p.delete('view'); setParams(p, { replace: true }); };
+  return (
+    <div className="grid gap-4">
+      <div role="tablist" aria-label="Civic" className="grid grid-cols-2 gap-1 rounded-2xl bg-page p-1">
+        <button type="button" role="tab" aria-selected={view === 'updates'} onClick={() => setView('updates')} className={cx('min-h-10 rounded-xl text-sm font-bold', view === 'updates' ? 'bg-white text-ink shadow' : 'text-muted')}>Alerts & updates</button>
+        <button type="button" role="tab" aria-selected={view === 'contacts'} onClick={() => setView('contacts')} className={cx('inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-bold', view === 'contacts' ? 'bg-white text-danger shadow' : 'text-muted')}><Phone className="size-4" aria-hidden />Emergency contacts</button>
+      </div>
+      {view === 'contacts' ? <EmergencyContacts /> : <CivicFeed />}
+    </div>
+  );
+}
+
+const HELPLINE_ICONS: Record<string, typeof Zap> = { Siren, Shield, Flame, Ambulance, ShieldCheck, Baby, HeartHandshake, Brain, Zap, Car, TrainFront, CloudLightning, ShieldAlert, ShoppingBag, Landmark, PawPrint, Beef, Worm, Stethoscope, Droplet, Pill, Truck, TreePine, BedDouble, UserSearch };
+const GROUP_TINT: Record<HelplineGroup, string> = { emergency: 'bg-red-100 text-red-700', 'women-children': 'bg-pink-100 text-pink-700', health: 'bg-emerald-100 text-emerald-700', utilities: 'bg-amber-100 text-amber-700', complaints: 'bg-indigo-100 text-indigo-700', local: 'bg-teal-100 text-teal-700' };
+
+/** Tap-to-call national & state helplines, plus demo local contacts that open a help request. */
+function EmergencyContacts() {
+  const lang = useLang();
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const match = (h: Helpline) => !needle || `${h.name} ${h.nameHi} ${h.description} ${h.tel ?? ''}`.toLowerCase().includes(needle);
+  const big = HELPLINES.filter((h) => h.group === 'emergency' && h.id !== 'erss');
+  return (
+    <div className="grid gap-4">
+      <section aria-label="Emergency" className="rounded-3xl bg-gradient-to-br from-red-600 to-rose-700 p-4 text-white shadow-lg">
+        <p className="text-sm font-semibold text-white/90">Emergency? Police, fire or ambulance</p>
+        <a href="tel:112" className="mt-2 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white text-2xl font-extrabold text-red-700 shadow hover:bg-red-50" aria-label="Call 112, all emergencies"><Phone className="size-6" aria-hidden />Call 112</a>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {big.map((h) => { const I = HELPLINE_ICONS[h.icon] ?? Phone; return (
+            <a key={h.id} href={`tel:${h.tel}`} className="flex flex-col items-center gap-0.5 rounded-2xl bg-white/15 py-2 text-center ring-1 ring-white/25 hover:bg-white/25" aria-label={`Call ${h.name}, ${h.tel}`}>
+              <I className="size-5" aria-hidden /><span className="text-lg font-extrabold leading-none">{h.tel}</span><span className="text-[11px] font-semibold text-white/90">{lang === 'hi' ? h.nameHi : h.name}</span>
+            </a>
+          ); })}
+        </div>
+      </section>
+      <div>
+        <label htmlFor="help-q" className="sr-only">Search helplines</label>
+        <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden /><input id="help-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: animal, gas, cyber, blood…" className="input-pill pl-9" /></div>
+      </div>
+      {HELPLINE_GROUPS.map((g) => {
+        const items = HELPLINES.filter((h) => h.group === g.id && match(h));
+        if (!items.length) return null;
+        return (
+          <section key={g.id} aria-labelledby={`hg-${g.id}`} className="grid gap-2">
+            <h2 id={`hg-${g.id}`} className="text-sm font-bold uppercase tracking-wide text-muted">{g.label}</h2>
+            <ul className="grid gap-2 lg:grid-cols-2">
+              {items.map((h) => { const I = HELPLINE_ICONS[h.icon] ?? Phone; return (
+                <li key={h.id} className="card flex items-center gap-3 p-3">
+                  <span className={cx('grid size-11 shrink-0 place-items-center rounded-2xl', GROUP_TINT[h.group])}><I className="size-5" aria-hidden /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5 font-bold leading-snug text-ink">{lang === 'hi' ? h.nameHi : h.name}{h.demo && <DemoBadge label="Demo" />}</p>
+                    <p className="text-xs text-ink/70">{h.description}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-muted">{h.hours}{lang !== 'hi' && ` · ${h.nameHi}`}</p>
+                    {!h.tel && <div className="mt-2"><EnquiryButton targetType="helpline" targetId={h.id} targetName={`${h.name} (demo)`} label="Request help" purpose={`Request help: ${h.name}`} variant="secondary" /></div>}
+                  </div>
+                  {h.tel && (
+                    <a href={`tel:${h.tel}`} className="flex shrink-0 flex-col items-center rounded-xl bg-teal px-3 py-1.5 text-white hover:bg-emerald-700" aria-label={`Call ${h.name}, ${h.tel}`}><Phone className="size-4" aria-hidden /><span className="text-sm font-extrabold">{h.tel}</span></a>
+                  )}
+                </li>
+              ); })}
+            </ul>
+          </section>
+        );
+      })}
+      {HELPLINES.every((h) => !match(h)) && <EmptyState title="No helpline found" text="Try another word, or call 112 in any emergency." action={<Button variant="secondary" onClick={() => setQ('')}>Show all</Button>} />}
+      <p className="text-xs text-muted">Numbers with a call button are public national and Rajasthan helplines; calls may not connect from every network. Contacts marked Demo are samples with no phone number — they send an in-app request until verified local contacts are added.</p>
+    </div>
+  );
+}
+
+function CivicFeed() {
   const now = useNow();
   const { prefs } = useSession();
   const [filter, setFilter] = useState('');
@@ -345,7 +420,7 @@ function CivicUpdates() {
         </section>
       ))}
       {list.length === 0 && <EmptyState title="No updates of this type" text="Nothing to report right now." action={<Button variant="secondary" onClick={() => { setFilter(''); setNearMe(false); }}>Show all updates</Button>} />}
-      <Notice tone="danger" title="In an emergency">Call <a className="font-bold underline" href="tel:112">112</a> (police, fire, ambulance) or <a className="font-bold underline" href="tel:108">108</a>. Don’t rely on this feed for emergencies.</Notice>
+      <Notice tone="danger" title="In an emergency">Call <a className="font-bold underline" href="tel:112">112</a> (police, fire, ambulance) or <a className="font-bold underline" href="tel:108">108</a>. Don’t rely on this feed for emergencies. <Link to="/news?section=civic&view=contacts" className="font-bold underline">All emergency contacts</Link></Notice>
       <p className="text-xs text-muted">Electricity, water, VIP-visit, road and notice updates are simulated until connected to official sources (power discom, PHED, district administration, traffic police).</p>
     </div>
   );
