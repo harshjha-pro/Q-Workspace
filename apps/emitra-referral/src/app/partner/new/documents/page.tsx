@@ -45,6 +45,11 @@ export default function DocChecklist() {
                   <Link aria-label="Re-upload" href={stepUrl("capture", id, `&req=${q.id}`)} className="rounded-full p-2 text-blue"><RefreshCw className="size-4" /></Link>
                   <button aria-label="Remove" onClick={() => update((dr) => { dr.docs = dr.docs.filter((x) => x.id !== d.id); })} className="rounded-full p-2 text-danger"><Trash2 className="size-4" /></button>
                 </div>
+              ) : draft.training ? (
+                <button onClick={() => update((dr) => { dr.docs.push({ id: `train-${q.id}-${Date.now()}`, serviceId: q.serviceId, reqId: q.id, reqName: q.name, fileName: `sample-${q.name.toLowerCase().replace(/\W+/g, "-")}.jpg`, size: 180_000, mime: "image/jpeg", pages: 1, state: "uploaded", progress: 100 }); })}
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 py-3 text-sm font-semibold text-ink" data-testid={`sample-${q.name}`}>
+                  <Upload className="size-4" /> {L("Use sample document (training)", "नमूना दस्तावेज़ उपयोग करें (प्रशिक्षण)")}
+                </button>
               ) : (
                 <Link href={stepUrl("capture", id, `&req=${q.id}`)} className="mt-2 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-blue/30 py-3 text-sm font-semibold text-blue">
                   <Camera className="size-4" /> {L("Capture / Upload", "फ़ोटो लें / अपलोड करें")} <Upload className="size-4" />
