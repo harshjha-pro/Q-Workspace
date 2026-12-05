@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Info } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Btn, Input } from "@/components/ui";
 import { useL } from "@/lib/i18n/LanguageProvider";
-import { DEMO_ACCOUNTS } from "@/lib/store/seed";
+import { useStore } from "@/lib/store";
+import { ProfilePicker, useSignIn } from "@/components/profile-picker";
 
 /** Screen 2 – Mobile Number Login */
 export default function Login() {
@@ -13,11 +14,15 @@ export default function Login() {
   const router = useRouter();
   const [mobile, setMobile] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const { db } = useStore();
+  const signIn = useSignIn();
+  // No OTP: a registered number opens its account, a new number starts onboarding.
   const submit = (m = mobile) => {
     if (!/^[6-9]\d{9}$/.test(m)) return setErr(L("Enter a valid 10-digit mobile number", "मान्य 10 अंकों का मोबाइल नंबर दर्ज करें"));
+    const user = db.users.find((u) => u.mobile === m);
+    if (user) return signIn(user);
     sessionStorage.setItem("emr.otp.mobile", m);
-    sessionStorage.setItem("emr.otp.sentAt", String(Date.now()));
-    router.push("/login/otp/");
+    router.push("/onboarding/");
   };
   return (
     <main className="mx-auto min-h-dvh max-w-md bg-white px-6 pt-4">
@@ -43,25 +48,9 @@ export default function Login() {
           {L("Continue", "आगे बढ़ें")} <ArrowRight className="size-4" />
         </Btn>
       </form>
-      <details className="mt-8 rounded-xl bg-sky p-3 text-sm" open>
-        <summary className="flex cursor-pointer items-center gap-2 font-semibold text-navy">
-          <Info className="size-4" /> {L("Demo accounts (OTP 123456)", "डेमो खाते (OTP 123456)")}
-        </summary>
-        <ul className="mt-2 divide-y divide-white">
-          {DEMO_ACCOUNTS.map((a) => (
-            <li key={a.mobile}>
-              <button type="button" onClick={() => { setMobile(a.mobile); submit(a.mobile); }} className="flex w-full items-center justify-between py-2 text-left">
-                <span>
-                  <span className="block font-medium text-ink">{a.label}</span>
-                  <span className="block text-xs text-muted">{a.hint}</span>
-                </span>
-                <span className="font-mono text-xs text-navy">{a.mobile}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-muted">{L("Any other number starts new partner onboarding.", "कोई अन्य नंबर नया पार्टनर ऑनबोर्डिंग शुरू करेगा।")}</p>
-      </details>
+      <h2 className="mb-3 mt-8 text-sm font-semibold text-muted">{L("Or tap a profile", "या प्रोफ़ाइल पर टैप करें")}</h2>
+      <ProfilePicker />
+      <p className="mt-2 pb-6 text-center text-xs text-muted">{L("A new number starts partner onboarding.", "नया नंबर पार्टनर ऑनबोर्डिंग शुरू करेगा।")}</p>
     </main>
   );
 }

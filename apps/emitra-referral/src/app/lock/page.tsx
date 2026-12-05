@@ -14,7 +14,7 @@ function LockInner() {
   const router = useRouter();
   const sp = useSearchParams();
   const setup = sp.get("setup") === "1";
-  const next = sp.get("next") || "/access/";
+  const next = sp.get("next") || "/";
   const { me, prefs, act, setUnlocked } = useStore();
   const [pin, setPin] = useState("");
   const [first, setFirst] = useState<string | null>(null);
@@ -89,7 +89,7 @@ function LockInner() {
       <div className="mt-auto grid w-full grid-cols-3 gap-3 pb-8">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "del"].map((k) =>
           k === "back" ? (
-            <button key={k} aria-label="Log in again" onClick={() => { act.logout(); router.replace("/login/"); }} className="h-14 rounded-xl text-xs text-muted">{L("Forgot PIN?", "पिन भूल गए?")}</button>
+            <button key={k} aria-label="Log in again" onClick={() => { act.logout(); router.replace("/welcome/"); }} className="h-14 rounded-xl text-xs text-muted">{L("Forgot PIN?", "पिन भूल गए?")}</button>
           ) : (
             <button key={k} aria-label={k === "del" ? "Delete" : k} onClick={() => press(k)} className="flex h-14 items-center justify-center rounded-xl bg-canvas text-xl font-semibold active:bg-sky">
               {k === "del" ? <Delete className="size-5" /> : k}

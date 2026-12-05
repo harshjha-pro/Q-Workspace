@@ -59,7 +59,7 @@ export default function Otp() {
     }
     act.login(user.id);
     act.setPrefs(user.id, { lang });
-    router.replace("/access/");
+    router.replace(user.role === "admin_owner" || user.role === "admin_staff" ? "/admin/" : "/partner/");
   };
 
   const setAt = (i: number, v: string) => {

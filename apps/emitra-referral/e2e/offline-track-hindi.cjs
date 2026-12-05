@@ -3,7 +3,7 @@ const BASE='http://localhost:4173';
 (async()=>{const b=await chromium.launch();
 const ctx=await b.newContext({viewport:{width:390,height:844}});const page=await ctx.newPage();
 const errs=[];page.on('pageerror',e=>errs.push(e.message));
-await page.goto(BASE+'/login/');await page.getByLabel('Mobile number').fill('9876543210');await page.getByRole('button',{name:/Continue/}).click();await page.waitForURL(/otp/);await page.locator('input').first().fill('123456');await page.waitForURL(/access/);await page.locator('main button.card:not([disabled])').first().click();await page.waitForTimeout(800);
+await page.goto(BASE+'/welcome/');await page.getByTestId('profile-9876543210').click();await page.waitForURL(/partner/);await page.waitForTimeout(800);
 // tracking link from share page
 await page.goto(BASE+'/partner/referrals/');await page.waitForTimeout(600);
 const first=await page.locator('[data-testid^=ref-]').first().getAttribute('data-testid');const id=first.slice(4);

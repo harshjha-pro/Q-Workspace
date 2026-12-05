@@ -17,7 +17,7 @@ to its route and `src/lib/screens.test.ts` fails if any route has no page.
 Detail screens take their record from the query string (`/partner/referral/?id=EM-…`)
 so the whole app exports as static files.
 
-### Demo logins (OTP `123456`)
+### Demo profiles (no OTP – tap a profile to open it)
 
 | Mobile | Account |
 | --- | --- |
@@ -28,7 +28,9 @@ so the whole app exports as static files.
 | 9811100099 | Partner under review |
 | 9822200088 | Suspended partner |
 
-Any other number starts partner onboarding. Data is stored on the device
+The welcome screen lists these profiles; tapping one opens that account directly.
+*Other mobile / register new centre* accepts a typed number: a registered number
+opens its account, any other number starts partner onboarding. Data is stored on the device
 (IndexedDB), so partner and admin roles share one demo dataset per browser;
 Profile → Settings → *Reset demo data* restores the seed.
 

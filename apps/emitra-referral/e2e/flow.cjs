@@ -5,17 +5,9 @@ const log = (...a) => console.log('✔', ...a);
 let PAGE;
 async function login(page, mobile) {
   await page.evaluate(() => { localStorage.removeItem('emr.session'); sessionStorage.clear(); }).catch(() => {});
-  await page.goto(BASE + '/login/');
-  await page.getByLabel('Mobile number').fill(mobile);
-  await page.getByRole('button', { name: /Continue/ }).click();
-  await page.waitForURL(/otp/);
-  await page.locator('input').first().fill('123456');
-  await page.waitForURL(u => !/login/.test(u.toString()), { timeout: 10000 });
-  if (/access/.test(page.url())) {
-    await page.locator('main button.card:not([disabled])').first().click();
-    await page.waitForURL(u => !/access/.test(u.toString()));
-  }
-  if (/notifications-permission/.test(page.url())) { await page.getByRole('button', { name: 'Not Now' }).click(); await page.waitForURL(u => !/notifications-permission/.test(u.toString())); }
+  await page.goto(BASE + '/welcome/');
+  await page.getByTestId('profile-' + mobile).click();
+  await page.waitForURL(u => !/welcome/.test(u.toString()), { timeout: 10000 });
   await page.waitForTimeout(500);
 }
 const dbOf = (page) => page.evaluate(() => new Promise((res) => {
@@ -165,6 +157,7 @@ let PNG; const _PNG0 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetI
   if (db.partners.find(p => p.id === 'p-soni').status !== 'suspended') throw new Error('suspend failed');
   log('partner suspended');
   await login(page, '9811100099').catch(() => {});
+  await page.waitForURL(/suspended/, { timeout: 5000 }).catch(() => {});
   if (!/suspended/.test(page.url())) throw new Error('suspended partner not blocked: ' + page.url());
   log('suspended partner blocked at', page.url().replace(BASE, ''));
 
