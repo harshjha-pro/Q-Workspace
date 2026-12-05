@@ -67,8 +67,8 @@ export default function PartnerHome() {
           <Link href="/partner/action/" className="card flex items-center gap-3 p-3" data-testid="needs-action">
             <IconTile icon={stats.needs.length ? FileClock : AlertTriangle} tone="orange" size="sm" />
             <div className="flex-1">
-              <div className="text-sm font-semibold">{stats.needs.length} {L("cases pending", "मामले लंबित")}{out.overdue.length ? ` · ${L("payment overdue", "भुगतान बकाया")}` : ""}</div>
-              <div className="text-xs text-muted">{L("Upload documents / respond to admin", "दस्तावेज़ अपलोड करें / एडमिन को जवाब दें")}</div>
+              <div className="text-sm font-semibold">{[stats.needs.length ? `${stats.needs.length} ${L(stats.needs.length === 1 ? "case needs action" : "cases need action", "मामलों में कार्रवाई ज़रूरी")}` : "", out.overdue.length ? L("Payment overdue", "भुगतान बकाया") : ""].filter(Boolean).join(" · ")}</div>
+              <div className="text-xs text-muted">{stats.needs.length ? L("Upload documents / respond to admin", "दस्तावेज़ अपलोड करें / एडमिन को जवाब दें") : `${inr(out.overdueTotal)} ${L("outstanding – pay now to avoid suspension", "बकाया – निलंबन से बचने के लिए अभी भुगतान करें")}`}</div>
             </div>
             <ChevronRight className="size-4 text-muted" />
           </Link>

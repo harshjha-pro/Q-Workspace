@@ -1,7 +1,7 @@
 /**
- * Registry of every screen in the UI plan (130 screens). Routes not yet built
- * render a placeholder from this registry; when a real page.tsx is added at the
- * same route, Next.js serves it instead (static routes beat catch-alls).
+ * Registry of every screen in the UI plan (130 screens) and the route that
+ * implements it. Detail screens take their record from the query string
+ * (e.g. /partner/referral/?id=…) so the app can be exported statically.
  */
 export type Area = "common" | "partner" | "admin" | "public";
 
@@ -48,15 +48,15 @@ export const SCREENS: ScreenDef[] = [
 
   // B2. Partner – tracking
   S(25, "partner", "Referral tracking", "Referral List", "/partner/referrals", "All, Needs Action, In Progress, Completed, Rejected"),
-  S(26, "partner", "Referral tracking", "Referral Details", "/partner/referrals/sample", "Customer, service, ID, locked rate, collected, status"),
-  S(27, "partner", "Referral tracking", "Stage Tracker", "/partner/referrals/sample/stages", "Vertical timeline with timestamps"),
-  S(28, "partner", "Referral tracking", "Expected Completion", "/partner/referrals/sample/eta", "Expected date, delay explanation, revised status"),
-  S(29, "partner", "Referral tracking", "Document Request", "/partner/referrals/sample/request", "Requested docs, reason, deadline, upload"),
-  S(30, "partner", "Referral tracking", "Document Correction", "/partner/referrals/sample/correction", "Rejection reason, replace, previous history"),
-  S(31, "partner", "Referral tracking", "Referral Activity", "/partner/referrals/sample/activity", "Stage updates, admin actions, responses"),
-  S(32, "partner", "Referral tracking", "Rejected Referral", "/partner/referrals/sample/rejected", "Reason, next steps, create new referral"),
-  S(33, "partner", "Referral tracking", "Share Customer Status", "/partner/referrals/sample/share", "WhatsApp sharing, tracking link"),
-  S(34, "public", "Referral tracking", "Customer Tracking Page", "/track/sample", "No-login page, masked details, timeline, centre contact"),
+  S(26, "partner", "Referral tracking", "Referral Details", "/partner/referral", "Customer, service, ID, locked rate, collected, status"),
+  S(27, "partner", "Referral tracking", "Stage Tracker", "/partner/referral/stages", "Vertical timeline with timestamps"),
+  S(28, "partner", "Referral tracking", "Expected Completion", "/partner/referral/eta", "Expected date, delay explanation, revised status"),
+  S(29, "partner", "Referral tracking", "Document Request", "/partner/referral/request", "Requested docs, reason, deadline, upload"),
+  S(30, "partner", "Referral tracking", "Document Correction", "/partner/referral/correction", "Rejection reason, replace, previous history"),
+  S(31, "partner", "Referral tracking", "Referral Activity", "/partner/referral/activity", "Stage updates, admin actions, responses"),
+  S(32, "partner", "Referral tracking", "Rejected Referral", "/partner/referral/rejected", "Reason, next steps, create new referral"),
+  S(33, "partner", "Referral tracking", "Share Customer Status", "/partner/referral/share", "WhatsApp sharing, tracking link"),
+  S(34, "public", "Referral tracking", "Customer Tracking Page", "/track", "No-login page, masked details, timeline, centre contact"),
 
   // B3. Partner – money
   S(35, "partner", "Money", "Money Dashboard", "/partner/money", "Collected, commission kept, to remit this week"),
@@ -90,57 +90,57 @@ export const SCREENS: ScreenDef[] = [
   S(59, "admin", "Dashboard & referrals", "Needs Attention", "/admin/attention", "Overdue, delayed, approvals, pending tasks"),
   S(60, "admin", "Dashboard & referrals", "Admin Referral Queue", "/admin/queue", "Incoming referrals, search, filters, chips"),
   S(61, "admin", "Dashboard & referrals", "Saved Queue Views", "/admin/queue/views", "New, Needs Documents, Delayed, Assigned to Me"),
-  S(62, "admin", "Dashboard & referrals", "Referral Board", "/admin/queue/board", "Kanban stages"),
-  S(63, "admin", "Dashboard & referrals", "Referral Detail", "/admin/referrals/sample", "Customer, service, docs, locked rate, collected, history"),
-  S(64, "admin", "Dashboard & referrals", "Document Review", "/admin/referrals/sample/review", "Preview, zoom, rotate, approve/re-upload"),
-  S(65, "admin", "Dashboard & referrals", "Request Documents", "/admin/referrals/sample/request", "Missing doc, reason, deadline, notify"),
-  S(66, "admin", "Dashboard & referrals", "Referral Stage Update", "/admin/referrals/sample/stage", "Stage, customer label, notification, notes"),
-  S(67, "admin", "Dashboard & referrals", "Assign Staff", "/admin/referrals/sample/assign", "Select staff and assign"),
+  S(62, "admin", "Dashboard & referrals", "Referral Board", "/admin/board", "Kanban stages"),
+  S(63, "admin", "Dashboard & referrals", "Referral Detail", "/admin/referral", "Customer, service, docs, locked rate, collected, history"),
+  S(64, "admin", "Dashboard & referrals", "Document Review", "/admin/referral/doc", "Preview, zoom, rotate, approve/re-upload"),
+  S(65, "admin", "Dashboard & referrals", "Request Documents", "/admin/referral/request", "Missing doc, reason, deadline, notify"),
+  S(66, "admin", "Dashboard & referrals", "Referral Stage Update", "/admin/referral/stage", "Stage, customer label, notification, notes"),
+  S(67, "admin", "Dashboard & referrals", "Assign Staff", "/admin/referral/assign", "Select staff and assign"),
   S(68, "admin", "Dashboard & referrals", "Bulk Referral Actions", "/admin/queue/bulk", "Multi-select, bulk assign/update"),
-  S(69, "admin", "Dashboard & referrals", "Referral Activity Log", "/admin/referrals/sample/activity", "Who changed what, when, notes"),
+  S(69, "admin", "Dashboard & referrals", "Referral Activity Log", "/admin/referral/activity", "Who changed what, when, notes"),
 
   // C2. Admin – partners
   S(70, "admin", "Partners", "Partner List", "/admin/partners", "Search, active/suspended/overdue"),
   S(71, "admin", "Partners", "Add New Partner", "/admin/partners/new", "Centre, owner mobile, onboarding info"),
-  S(72, "admin", "Partners", "Partner Profile", "/admin/partners/sample", "Overview, referrals, statements, rates, KYC, activity"),
-  S(73, "admin", "Partners", "Partner Performance", "/admin/partners/sample/performance", "Volume, completion, commission, dues"),
-  S(74, "admin", "Partners", "Partner KYC", "/admin/partners/sample/kyc", "Centre docs, identity, verification"),
-  S(75, "admin", "Partners", "Partner Bank / UPI", "/admin/partners/sample/bank", "Bank, UPI, payment info"),
-  S(76, "admin", "Partners", "Partner Commission", "/admin/partners/sample/commission", "Partner rate and service overrides"),
-  S(77, "admin", "Partners", "Suspend / Reactivate Partner", "/admin/partners/sample/suspend", "Reason, typed confirmation, history"),
-  S(78, "admin", "Partners", "Partner Sub-users", "/admin/partners/sample/users", "Operators and permissions"),
+  S(72, "admin", "Partners", "Partner Profile", "/admin/partner", "Overview, referrals, statements, rates, KYC, activity"),
+  S(73, "admin", "Partners", "Partner Performance", "/admin/partner/performance", "Volume, completion, commission, dues"),
+  S(74, "admin", "Partners", "Partner KYC", "/admin/partner/kyc", "Centre docs, identity, verification"),
+  S(75, "admin", "Partners", "Partner Bank / UPI", "/admin/partner/bank", "Bank, UPI, payment info"),
+  S(76, "admin", "Partners", "Partner Commission", "/admin/partner/commission", "Partner rate and service overrides"),
+  S(77, "admin", "Partners", "Suspend / Reactivate Partner", "/admin/partner/status", "Reason, typed confirmation, history"),
+  S(78, "admin", "Partners", "Partner Sub-users", "/admin/partner/users", "Operators and permissions"),
   S(79, "admin", "Partners", "Partner Health", "/admin/partners/health", "Inactive, no referrals in 30 days, rising dues"),
 
   // C3. Admin – services & commission
   S(80, "admin", "Services & commission", "Service Catalogue Management", "/admin/services", "Add, edit, deactivate"),
-  S(81, "admin", "Services & commission", "Add / Edit Service", "/admin/services/edit", "Name, category, fees, turnaround"),
+  S(81, "admin", "Services & commission", "Add / Edit Service", "/admin/service/edit", "Name, category, fees, turnaround"),
   S(82, "admin", "Services & commission", "Commission Settings", "/admin/commission", "Global default (20%)"),
   S(83, "admin", "Services & commission", "Commission Matrix", "/admin/commission/matrix", "Partners × services, inherited vs custom"),
   S(84, "admin", "Services & commission", "Edit Commission Rate", "/admin/commission/edit", "Inline edit, effective rule preview, confirm"),
   S(85, "admin", "Services & commission", "Commission Rule Details", "/admin/commission/rule", "Rate source explanation"),
-  S(86, "admin", "Services & commission", "Service Stage Builder", "/admin/services/stages", "Add, reorder, configure stages"),
-  S(87, "admin", "Services & commission", "Stage Notification Settings", "/admin/services/stages/notifications", "Customer-visible names, toggles"),
-  S(88, "admin", "Services & commission", "Document Checklist Builder", "/admin/services/documents", "Required/optional, formats, samples"),
-  S(89, "admin", "Services & commission", "Custom Information Fields", "/admin/services/fields", "Vehicle no., chassis no., text, number"),
-  S(90, "admin", "Services & commission", "Live Referral Form Preview", "/admin/services/preview", "Partner form preview"),
+  S(86, "admin", "Services & commission", "Service Stage Builder", "/admin/service/stages", "Add, reorder, configure stages"),
+  S(87, "admin", "Services & commission", "Stage Notification Settings", "/admin/service/notify", "Customer-visible names, toggles"),
+  S(88, "admin", "Services & commission", "Document Checklist Builder", "/admin/service/docs", "Required/optional, formats, samples"),
+  S(89, "admin", "Services & commission", "Custom Information Fields", "/admin/service/fields", "Vehicle no., chassis no., text, number"),
+  S(90, "admin", "Services & commission", "Live Referral Form Preview", "/admin/service/preview", "Partner form preview"),
 
   // C4. Admin – settlements
   S(91, "admin", "Settlements", "Admin Settlement Dashboard", "/admin/settlements", "Collected, commission, outstanding, settled"),
   S(92, "admin", "Settlements", "Partner Dues Board", "/admin/settlements/dues", "Sorted by due, age buckets, status"),
   S(93, "admin", "Settlements", "Partner Statement Detail", "/admin/settlements/statement", "Weekly breakdown, linked referrals"),
   S(94, "admin", "Settlements", "Payment Verification Queue", "/admin/settlements/verify", "Submitted payments, UTR, expected, proof"),
-  S(95, "admin", "Settlements", "Verify Payment", "/admin/settlements/verify/sample", "Verify or reject with reason"),
-  S(96, "admin", "Settlements", "Mark as Settled", "/admin/settlements/verify/sample/settle", "Confirm partner, amount, UTR"),
+  S(95, "admin", "Settlements", "Verify Payment", "/admin/settlements/payment", "Verify or reject with reason"),
+  S(96, "admin", "Settlements", "Mark as Settled", "/admin/settlements/settle", "Confirm partner, amount, UTR"),
   S(97, "admin", "Settlements", "Overdue Management", "/admin/settlements/overdue", "Grace, outstanding, reminders"),
   S(98, "admin", "Settlements", "Send Payment Reminder", "/admin/settlements/remind", "Individual/bulk via WhatsApp/SMS"),
   S(99, "admin", "Settlements", "Reminder Schedule", "/admin/settlements/schedule", "Day-before, due-day, after-due"),
   S(100, "admin", "Settlements", "Settlement Settings", "/admin/settlements/settings", "Weekly cycle, minimum, 3-day grace"),
-  S(101, "admin", "Settlements", "Settlement Carry Forward", "/admin/settlements/carry-forward", "Previous balance, reason, adjustment"),
+  S(101, "admin", "Settlements", "Settlement Carry Forward", "/admin/settlements/carry", "Previous balance, reason, adjustment"),
   S(102, "admin", "Settlements", "Commission Reversals", "/admin/settlements/reversals", "Cancellation/refund reversal, reason"),
 
   // C5. Admin – analytics
   S(103, "admin", "Analytics", "Admin Analytics Dashboard", "/admin/analytics", "Business KPIs"),
-  S(104, "admin", "Analytics", "Fees & Commission Trends", "/admin/analytics/fees", "Monthly and yearly"),
+  S(104, "admin", "Analytics", "Fees & Commission Trends", "/admin/analytics/trends", "Monthly and yearly"),
   S(105, "admin", "Analytics", "Referral Analytics", "/admin/analytics/referrals", "By status and service"),
   S(106, "admin", "Analytics", "Top Partners", "/admin/analytics/partners", "Ranked performance and growth"),
   S(107, "admin", "Analytics", "Dues & Ageing Analytics", "/admin/analytics/dues", "By partner and age bucket"),
@@ -151,13 +151,13 @@ export const SCREENS: ScreenDef[] = [
 
   // C6. Admin – staff, documents, settings
   S(112, "admin", "Staff, documents & settings", "Staff Management", "/admin/staff", "Invite by mobile, role, last active"),
-  S(113, "admin", "Staff, documents & settings", "Staff Profile", "/admin/staff/sample", "Info, role, status"),
-  S(114, "admin", "Staff, documents & settings", "Staff Permissions", "/admin/staff/sample/permissions", "Seven permission groups"),
+  S(113, "admin", "Staff, documents & settings", "Staff Profile", "/admin/staff/profile", "Info, role, status"),
+  S(114, "admin", "Staff, documents & settings", "Staff Permissions", "/admin/staff/permissions", "Seven permission groups"),
   S(115, "admin", "Staff, documents & settings", "Role Presets", "/admin/staff/presets", "Processor, Accounts, Manager"),
-  S(116, "admin", "Staff, documents & settings", "Permission Preview", "/admin/staff/sample/preview", "What they can view/manage"),
+  S(116, "admin", "Staff, documents & settings", "Permission Preview", "/admin/staff/preview", "What they can view/manage"),
   S(117, "admin", "Staff, documents & settings", "Document Archive", "/admin/archive", "Archived docs, search, filters"),
-  S(118, "admin", "Staff, documents & settings", "Archived Document Viewer", "/admin/archive/sample", "Reason before opening, access logging"),
-  S(119, "admin", "Staff, documents & settings", "Document Access History", "/admin/archive/history", "Who viewed/uploaded/downloaded"),
+  S(118, "admin", "Staff, documents & settings", "Archived Document Viewer", "/admin/archive/view", "Reason before opening, access logging"),
+  S(119, "admin", "Staff, documents & settings", "Document Access History", "/admin/archive/access", "Who viewed/uploaded/downloaded"),
   S(120, "admin", "Staff, documents & settings", "Document Retention Settings", "/admin/archive/retention", "Retention and deletion period"),
   S(121, "admin", "Staff, documents & settings", "Audit Log", "/admin/audit", "Searchable actions, filters"),
   S(122, "admin", "Staff, documents & settings", "Global Settings", "/admin/settings", "Commission, settlement, doc access rules"),
@@ -167,7 +167,7 @@ export const SCREENS: ScreenDef[] = [
   S(126, "admin", "Staff, documents & settings", "Admin Profile & Settings", "/admin/profile", "Details, language, app lock, notifications"),
 
   // D. Additional
-  S(127, "partner", "Additional", "Referral Message Thread", "/partner/referrals/sample/messages", "Partner ↔ admin thread per referral"),
+  S(127, "partner", "Additional", "Referral Message Thread", "/partner/referral/messages", "Partner ↔ admin thread per referral"),
   S(128, "partner", "Additional", "Duplicate Referral Warning", "/partner/new/duplicate", "Vehicle + service duplicate check"),
   S(129, "admin", "Additional", "Archived Document Access Request", "/admin/archive/requests", "Partner requests; admin approves/rejects"),
   S(130, "partner", "Additional", "Training Mode", "/partner/training", "Sample workflow, no real referrals"),

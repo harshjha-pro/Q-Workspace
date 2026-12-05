@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { GraduationCap } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -50,8 +50,12 @@ export function useDraft() {
 export function WizardScreen({ title, step, children, footer, draft }: { title: string; step: number; children: ReactNode; footer?: ReactNode; draft: Draft | null }) {
   const L = useL();
   const router = useRouter();
+  // Only bounce when the draft never existed (bad link). A draft that disappears
+  // because it was just submitted must not override the submit navigation.
+  const seen = useRef(false);
+  if (draft) seen.current = true;
   useEffect(() => {
-    if (draft === null) router.replace("/partner/new/");
+    if (draft === null && !seen.current) router.replace("/partner/new/");
   }, [draft, router]);
   if (!draft) return null;
   return (

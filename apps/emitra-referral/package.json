@@ -2,10 +2,10 @@
   "name": "emitra-referral",
   "version": "0.1.0",
   "private": true,
-  "description": "eMitra Referral Workspace – standalone PWA for RTO registration referrals (partner + admin)",
+  "description": "eMitra Referral Workspace \u2013 standalone PWA for RTO registration referrals (partner + admin)",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/precache.mjs",
     "start": "next start",
     "lint": "tsc --noEmit",
     "test": "vitest run"

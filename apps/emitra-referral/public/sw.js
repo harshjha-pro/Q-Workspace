@@ -1,11 +1,27 @@
 /* eMitra Referral service worker – scoped to this app only. */
-const VERSION = "emr-v1";
+const VERSION = "emr-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
-const PRECACHE = ["/offline", "/icons/icon.svg", "/manifest.webmanifest"];
+const CORE = ["/", "/offline/", "/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"];
+
+async function precacheAll() {
+  const pages = await caches.open(PAGE_CACHE);
+  const statics = await caches.open(STATIC_CACHE);
+  await pages.addAll(CORE.filter((u) => !u.startsWith("/icons") && !u.endsWith(".webmanifest"))).catch(() => {});
+  await statics.addAll(CORE.filter((u) => u.startsWith("/icons") || u.endsWith(".webmanifest"))).catch(() => {});
+  try {
+    const list = await (await fetch("/precache.json", { cache: "no-store" })).json();
+    // Small batches so a slow network does not stall install.
+    const batch = async (cache, urls) => { for (let i = 0; i < urls.length; i += 12) await Promise.all(urls.slice(i, i + 12).map((u) => cache.add(u).catch(() => {}))); };
+    await batch(statics, list.assets);
+    await batch(pages, list.pages);
+  } catch {
+    /* dev server or offline during install */
+  }
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(STATIC_CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  event.waitUntil(precacheAll().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -17,11 +33,15 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data === "refresh-cache") event.waitUntil(precacheAll());
+});
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // never cache Supabase / third-party traffic
+  if (url.origin !== self.location.origin) return; // never cache third-party traffic
 
   // Immutable build assets: cache-first.
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
@@ -30,8 +50,7 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            const copy = res.clone();
-            caches.open(STATIC_CACHE).then((c) => c.put(req, copy));
+            if (res.ok) { const copy = res.clone(); caches.open(STATIC_CACHE).then((c) => c.put(req, copy)); }
             return res;
           }),
       ),
@@ -39,16 +58,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Page navigations: network-first, fall back to last copy, then offline page.
-  if (req.mode === "navigate") {
+  // Page navigations and RSC payloads: network-first, then cached copy (ignoring ?id= query), then offline page.
+  if (req.mode === "navigate" || url.searchParams.has("_rsc") || req.headers.get("RSC") === "1") {
+    const key = url.origin + url.pathname;
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(PAGE_CACHE).then((c) => c.put(req, copy));
+          if (res.ok && req.mode === "navigate") { const copy = res.clone(); caches.open(PAGE_CACHE).then((c) => c.put(key, copy)); }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("/offline"))),
+        .catch(async () => (await caches.match(key)) || (await caches.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? caches.match("/offline/") : Response.error())),
     );
   }
 });
@@ -58,7 +77,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "eMitra Referral", {
       body: data.body || "",
-      icon: "/icons/icon.svg",
+      icon: "/icons/icon-192.png",
       data: { url: data.url || "/" },
     }),
   );

@@ -50,7 +50,8 @@ export function Toaster() {
     const h = (e: Event) => {
       const { message, tone } = (e as CustomEvent).detail;
       const id = Date.now() + Math.random();
-      setItems((x) => [...x, { id, message, tone }]);
+      // Same message again replaces the earlier copy; keep at most two on screen.
+      setItems((x) => [...x.filter((i) => i.message !== message), { id, message, tone }].slice(-2));
       setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), 3200);
     };
     window.addEventListener("emr-toast", h);
@@ -179,13 +180,17 @@ const BTN: Record<BtnVariant, string> = {
 };
 export function Btn({ variant = "primary", className = "", block, icon: Icon, children, href, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; block?: boolean; icon?: LucideIcon; href?: string }) {
   const cls = `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition ${BTN[variant]} ${block ? "w-full" : ""} ${className}`;
-  if (href)
+  if (href) {
+    // Forward data-*, aria-*, title and onClick so link-buttons stay testable and accessible.
+    const pass = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith("data-") || k.startsWith("aria-") || k === "title" || k === "onClick" || k === "id"));
+    if (rest.disabled) return <span className={`${cls} pointer-events-none opacity-50`} aria-disabled {...pass}>{Icon ? <Icon className="size-4" aria-hidden /> : null}{children}</span>;
     return (
-      <Link href={href} className={cls}>
+      <Link href={href} className={cls} {...pass}>
         {Icon ? <Icon className="size-4" aria-hidden /> : null}
         {children}
       </Link>
     );
+  }
   return (
     <button className={cls} {...rest}>
       {Icon ? <Icon className="size-4" aria-hidden /> : null}

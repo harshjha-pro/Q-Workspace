@@ -10,19 +10,40 @@ storage keys prefixed `emr`), so it does not touch any other app or PWA.
 | Common login & access (screens 1–9) | `/welcome`, `/login`, … | – |
 | eMitra Partner (10–57, 127–130) | `/partner` | Home · Referrals · New · Money · Profile |
 | Admin & staff (58–126) | `/admin` | Dashboard · Queue · Settlements · Search · More |
-| Public customer tracking (34) | `/track/[token]` | – |
+| Public customer tracking (34) | `/track/?d=…` | – |
 
-`/screens` lists all 130 planned screens with their routes. A screen that has
-not been built yet shows a placeholder from `src/lib/screens.ts`; adding a real
-`page.tsx` at that route replaces the placeholder.
+All 130 planned screens are built; `src/lib/screens.ts` maps each screen number
+to its route and `src/lib/screens.test.ts` fails if any route has no page.
+Detail screens take their record from the query string (`/partner/referral/?id=EM-…`)
+so the whole app exports as static files.
+
+### Demo logins (OTP `123456`)
+
+| Mobile | Account |
+| --- | --- |
+| 9876543210 | eMitra partner owner (Shri Ram eMitra Centre) |
+| 9876511111 | Partner sub-user |
+| 9000000001 | Admin owner (full access) |
+| 9000000002 | Admin staff – Processor preset |
+| 9811100099 | Partner under review |
+| 9822200088 | Suspended partner |
+
+Any other number starts partner onboarding. Data is stored on the device
+(IndexedDB), so partner and admin roles share one demo dataset per browser;
+Profile → Settings → *Reset demo data* restores the seed.
 
 ## Run
 
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # business-rule tests
-npm run build
+npm test         # business-rule + screen-coverage tests
+npm run build    # static export to out/ + precache list for offline use
+
+# end-to-end (serve out/ first, e.g. `python3 -m http.server 4173 -d out`)
+node e2e/flow.cjs <screenshot-dir>          # referral → accept → complete → pay → verify → settle, approve, suspend…
+node e2e/smoke.cjs out/precache.json        # opens every route as owner, sub-user, admin, staff
+node e2e/offline-track-hindi.cjs            # tracking link, offline service worker, Hindi
 ```
 
 ## Business rules (src/lib)

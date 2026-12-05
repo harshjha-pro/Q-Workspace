@@ -15,11 +15,11 @@ export function usePartnerMoney() {
   return { ...p, all, out, running };
 }
 
-/** Statement chosen by ?week=, else the most recent generated one. */
-export function useStatement(): { s: StatementView | null } & ReturnType<typeof usePartnerMoney> {
+/** Statement from ?week=, else the oldest unpaid one when `preferDue`, else the latest. */
+export function useStatement(preferDue = false): { s: StatementView | null } & ReturnType<typeof usePartnerMoney> {
   const m = usePartnerMoney();
   const wk = useParam("week");
-  const s = (wk ? m.all.find((x) => x.weekKey === wk) : m.all[m.all.length - 1]) ?? null;
+  const s = (wk ? m.all.find((x) => x.weekKey === wk) : (preferDue && m.all.find((x) => x.status === "generated" && x.net > 0)) || m.all[m.all.length - 1]) ?? null;
   return { ...m, s };
 }
 

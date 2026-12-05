@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { FileStack, IndianRupee, Percent, AlertTriangle, Bell, ChevronRight, Inbox, Clock, UserCheck, Wallet } from "lucide-react";
+import { FileStack, IndianRupee, Percent, AlertTriangle, ChevronRight, Inbox, Clock, UserCheck, Wallet } from "lucide-react";
 import { useAdmin, useDues } from "@/components/admin";
-import { useMyNotifications } from "@/components/notifs";
 import { BarChart, DataTable } from "@/components/charts";
 import { Card, Chips, Screen, SectionTitle, Stat, inrShort } from "@/components/ui";
 import { DAY, isDelayed, monthKey, referralTotalsOf } from "@/lib/store/selectors";
@@ -14,8 +13,6 @@ import { weekOf } from "@/lib/week";
 export default function AdminDashboard() {
   const { db, me, L, can } = useAdmin();
   const dues = useDues();
-  const notifs = useMyNotifications();
-  const unread = notifs.filter((n) => !n.readBy.includes(me.id)).length;
   const [p, setP] = useState<"week" | "month">("week");
   const now = Date.now();
   const refs = useMemo(() => {
@@ -37,8 +34,7 @@ export default function AdminDashboard() {
     { icon: UserCheck, label: L("Partner approvals", "पार्टनर अनुमोदन"), n: db.partners.filter((x) => x.status === "pending_review").length, href: "/admin/partners/?f=pending", show: can("partners") },
   ].filter((a) => a.show);
   return (
-    <Screen title={<span>{L("Dashboard", "डैशबोर्ड")}</span>} sub={`${L("Hello", "नमस्ते")}, ${me.name.split(" ")[0]}`}
-      right={<Link href="/admin/notifications/" aria-label="Notifications" className="relative rounded-full p-2 hover:bg-white/10"><Bell className="size-5" />{unread ? <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-danger text-[10px] font-bold">{Math.min(9, unread)}</span> : null}</Link>}>
+    <Screen title={<span>{L("Dashboard", "डैशबोर्ड")}</span>} sub={`${L("Hello", "नमस्ते")}, ${me.name.split(" ")[0]}`}>
       <Chips value={p} onChange={setP} options={[{ value: "week", label: L("This Week", "इस सप्ताह") }, { value: "month", label: L("This Month", "इस माह") }]} />
       <div className="grid grid-cols-2 gap-2">
         <Stat icon={FileStack} label={L("Referrals", "रेफ़रल")} value={refs.length} href="/admin/queue/" testId="kpi-referrals" />

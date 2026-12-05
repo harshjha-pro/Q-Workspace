@@ -9,7 +9,7 @@ import { Banner, Btn, Card, KV, Screen, copyText, inr, weekRange } from "@/compo
 
 /** Screen 38 – Payment Screen (UPI button, QR, bank details) */
 function Inner() {
-  const { s, db, partner, L } = useStatement();
+  const { s, db, partner, L } = useStatement(true);
   const [qr, setQr] = useState<string | null>(null);
   const st = db.settings;
   const amount = s ? Math.max(0, s.net) : 0;
