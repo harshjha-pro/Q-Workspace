@@ -363,6 +363,11 @@ function buildActions(
         notify(d, { partnerId: r.partnerId }, "delay", `Expected date updated for ${id}`, reason || "New expected completion date", `/partner/referral/eta/?id=${id}`);
       });
     },
+    addNote(id: string, text: string) {
+      m((d) => {
+        ref(d, id).activity.push({ at: Date.now(), by: meId(), text: `Note: ${text}`, kind: "admin", internal: true });
+      });
+    },
     cancelReferral(id: string, reason: string) {
       m((d) => {
         const r = ref(d, id);
