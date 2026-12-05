@@ -9,7 +9,8 @@ import { referralTotalsOf } from "@/lib/store/selectors";
 /** Screen 23 – Referral Submitted */
 export default function Submitted() {
   const { db, L } = usePartner();
-  const r = db.referrals.find((x) => x.id === useParam("id"));
+  const pid_ = useParam("id");
+  const r = db.referrals.find((x) => x.id === pid_);
   if (!r) return null;
   const url = trackUrl(db, r);
   const t = referralTotalsOf(r);

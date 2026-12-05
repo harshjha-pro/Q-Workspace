@@ -591,6 +591,18 @@ function buildActions(
     },
 
     /* ── archive ── */
+    purgeDocs(referralIds: string[], reason: string) {
+      const gone = getDb().docs.filter((x) => referralIds.includes(x.referralId));
+      m((d) => {
+        for (const id of referralIds) {
+          const r = d.referrals.find((x) => x.id === id);
+          if (r) r.docsPurged = true;
+        }
+        d.docs = d.docs.filter((x) => !referralIds.includes(x.referralId));
+        audit(d, "doc.purge", "document", `Documents deleted for ${referralIds.length} archived referral(s): ${referralIds.slice(0, 5).join(", ")}${referralIds.length > 5 ? "…" : ""}`, undefined, reason);
+      });
+      for (const x of gone) for (let i = 0; i < x.pages; i++) idbDel(`blob:${x.id}#${i}`).catch(() => {});
+    },
     decideArchiveRequest(id: string, approve: boolean, note = "") {
       m((d) => {
         const a = d.archiveRequests.find((x) => x.id === id)!;

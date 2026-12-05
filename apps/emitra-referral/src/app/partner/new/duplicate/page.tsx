@@ -11,7 +11,8 @@ export default function Duplicate() {
   const { db, L, svc, svcName } = usePartner();
   const { draft, update, id } = useDraft();
   const router = useRouter();
-  const r = db.referrals.find((x) => x.id === useParam("ref"));
+  const pid_ = useParam("ref");
+  const r = db.referrals.find((x) => x.id === pid_);
   if (!draft || !r) return null;
   return (
     <Screen title={L("New Referral", "नया रेफ़रल")} back>
