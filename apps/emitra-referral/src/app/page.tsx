@@ -1,6 +1,14 @@
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useStore } from "@/lib/store";
 
 export default function Root() {
-  // Real auth will route via /access (screen 4). Until then start at Welcome.
-  redirect("/welcome");
+  const { me } = useStore();
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(me ? "/access/" : "/welcome/");
+  }, [me, router]);
+  return null;
 }

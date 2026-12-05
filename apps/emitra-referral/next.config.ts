@@ -1,19 +1,11 @@
 import type { NextConfig } from "next";
 
+/** Fully static PWA (works on Vercel or any static host). */
 const nextConfig: NextConfig = {
+  output: "export",
+  trailingSlash: true,
+  images: { unoptimized: true },
   reactStrictMode: true,
-  async headers() {
-    return [
-      {
-        // The service worker must never be cached so updates roll out promptly.
-        source: "/sw.js",
-        headers: [
-          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
-          { key: "Service-Worker-Allowed", value: "/" },
-        ],
-      },
-    ];
-  },
 };
 
 export default nextConfig;

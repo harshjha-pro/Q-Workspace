@@ -1,12 +1,11 @@
-import { BottomNav } from "@/components/BottomNav";
-import { OnlineBanner } from "@/components/OnlineBanner";
+import { AreaLayout } from "@/components/shell";
+import { UploadWorker } from "@/components/partner";
 
 export default function PartnerLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh pb-20">
-      <OnlineBanner />
+    <AreaLayout area="partner">
+      <UploadWorker />
       {children}
-      <BottomNav area="partner" />
-    </div>
+    </AreaLayout>
   );
 }
