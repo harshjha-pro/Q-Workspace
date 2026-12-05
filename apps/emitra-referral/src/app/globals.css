@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens – placeholders until the UI reference images arrive.
+ * Every component reads colours from these tokens, so the visual language can
+ * be swapped in one place.
+ */
+@theme {
+  --color-brand: #1f4e79;
+  --color-brand-ink: #ffffff;
+  --color-accent: #f28c28;
+  --color-surface: #ffffff;
+  --color-canvas: #f4f6f9;
+  --color-ink: #1b2430;
+  --color-muted: #5d6b7a;
+  --color-line: #e2e7ee;
+  --color-success: #1e8e3e;
+  --color-warning: #b26a00;
+  --color-danger: #c62828;
+  --font-sans: "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+/* User-selectable text size (screen 55). */
+html[data-text="large"] { font-size: 112.5%; }
+html[data-text="xlarge"] { font-size: 125%; }
