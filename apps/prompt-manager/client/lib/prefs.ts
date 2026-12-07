@@ -9,9 +9,11 @@ export interface Prefs {
   density: 'comfortable' | 'compact';
   sidebarCollapsed: boolean;
   displayName: string;
+  /** Subprojects tab sort, per parent project id. */
+  subprojectSort: Record<string, string>;
 }
 const KEY = 'ppm.prefs.v1';
-const DEFAULTS: Prefs = { theme: 'system', offlineCacheMb: 250, cacheViewedFiles: true, projectView: 'list', density: 'comfortable', sidebarCollapsed: false, displayName: '' };
+const DEFAULTS: Prefs = { theme: 'system', offlineCacheMb: 250, cacheViewedFiles: true, projectView: 'list', density: 'comfortable', sidebarCollapsed: false, displayName: '', subprojectSort: {} };
 
 function read(): Prefs {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULTS; }
