@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { api, ApiError, isNetworkError, setCsrf, onAuthEvent, hasCsrf, setTransferChunk } from './api';
 import { metaGet, metaSet, metaDel, wipeLocalData, clearReplica, idb } from './idb';
-import { generateDek, wrapWithPassword, unwrapWithPassword, wrapWithSession, unwrapWithSession, type Wrapped } from './crypto';
+import { generateDek, wrapWithPassword, unwrapWithPassword, wrapWithSession, unwrapWithSession, generateDeviceKey, wrapWithDevice, unwrapWithDevice, type Wrapped } from './crypto';
 import { store } from './store';
 import { restorePendingUploads } from './files';
 
@@ -18,11 +18,13 @@ interface SessionState {
   storageMode: string;
   capabilities: Capabilities;
   setupAvailable: boolean;
+  /** Remember this device: open straight into the workspace, no idle lock. */
+  staySignedIn: boolean;
 }
 export interface Capabilities { serverless: boolean; transferChunk: number; database: string }
-interface ServerSession { authenticated: boolean; user?: { username: string }; mustChangePassword?: boolean; csrf?: string; localKey?: string; idleMinutes?: number; storageMode?: string; capabilities?: Capabilities; setupRequired?: boolean; setupAvailable?: boolean }
+interface ServerSession { authenticated: boolean; user?: { username: string }; mustChangePassword?: boolean; csrf?: string; localKey?: string; idleMinutes?: number; staySignedIn?: boolean; storageMode?: string; capabilities?: Capabilities; setupRequired?: boolean; setupAvailable?: boolean }
 
-let state: SessionState = { phase: 'boot', username: '', idleMinutes: 30, offline: false, needOldPassword: false, reauth: false, message: null, storageMode: 'local', capabilities: { serverless: false, transferChunk: 0, database: 'sqlite' }, setupAvailable: false };
+let state: SessionState = { phase: 'boot', username: '', idleMinutes: 30, offline: false, needOldPassword: false, reauth: false, message: null, storageMode: 'local', capabilities: { serverless: false, transferChunk: 0, database: 'sqlite' }, setupAvailable: false, staySignedIn: true };
 const subs = new Set<() => void>();
 const set = (p: Partial<SessionState>) => { state = { ...state, ...p }; subs.forEach((s) => s()); };
 export const useSession = () => useSyncExternalStore((l) => { subs.add(l); return () => subs.delete(l); }, () => state);
@@ -40,13 +42,29 @@ function applyCaps(c?: Capabilities) {
 function applyServer(s: ServerSession) {
   if (s.csrf) setCsrf(s.csrf);
   applyCaps(s.capabilities);
-  set({ username: s.user?.username ?? state.username, idleMinutes: s.idleMinutes ?? state.idleMinutes, storageMode: s.storageMode ?? state.storageMode });
+  const stay = s.staySignedIn ?? state.staySignedIn;
+  set({ username: s.user?.username ?? state.username, idleMinutes: s.idleMinutes ?? state.idleMinutes, storageMode: s.storageMode ?? state.storageMode, staySignedIn: stay });
+  void metaSet('staySignedIn', stay);
   if (s.user?.username) void metaSet('username', s.user.username);
-  if (s.idleMinutes) void metaSet('idleMinutes', s.idleMinutes);
+  if (s.idleMinutes != null) void metaSet('idleMinutes', s.idleMinutes);
+}
+
+async function rememberDevice(key: CryptoKey) {
+  if (!state.staySignedIn) { await metaDel('wrap_device'); await metaDel('device_key'); return; }
+  let dk = await metaGet<CryptoKey>('device_key');
+  if (!dk) { dk = await generateDeviceKey(); await metaSet('device_key', dk); }
+  await metaSet('wrap_device', await wrapWithDevice(key, dk));
+}
+async function openFromDevice(): Promise<boolean> {
+  const dk = await metaGet<CryptoKey>('device_key');
+  const w = await metaGet<Wrapped>('wrap_device');
+  if (!dk || !w) return false;
+  try { await openWith(await unwrapWithDevice(w, dk)); return true; } catch { return false; }
 }
 
 async function openWith(key: CryptoKey) {
   dek = key;
+  void rememberDevice(key).catch(() => {});
   await store.load(key);
   await restorePendingUploads();
   set({ phase: 'ready', needOldPassword: false, message: null, reauth: false });
@@ -78,7 +96,8 @@ async function openWorkspace(password: string, localKey: string) {
 export async function boot() {
   const username = (await metaGet<string>('username')) ?? '';
   const idle = (await metaGet<number>('idleMinutes')) ?? 30;
-  set({ username, idleMinutes: idle });
+  const stay = (await metaGet<boolean>('staySignedIn')) ?? true;
+  set({ username, idleMinutes: idle, staySignedIn: stay });
   const hasLocal = !!(await metaGet('wrap_pw'));
   const caps = await metaGet<Capabilities>('capabilities');
   if (caps) applyCaps(caps);
@@ -86,7 +105,11 @@ export async function boot() {
   try { s = await api<ServerSession>('/api/auth/session'); }
   catch (e) {
     if (e instanceof ApiError && e.code === 'not_configured') { set({ phase: 'login', message: `Server setup incomplete: ${e.message}` }); return; }
-    if (isNetworkError(e) || (e instanceof ApiError && e.status >= 500)) { set({ phase: hasLocal ? 'unlock' : 'login', offline: true, message: hasLocal ? null : 'You are offline. Connect once to sign in on this device.' }); return; }
+    if (isNetworkError(e) || (e instanceof ApiError && e.status >= 500)) {
+      set({ offline: true });
+      if (state.staySignedIn && await openFromDevice()) return;
+      set({ phase: hasLocal ? 'unlock' : 'login', message: hasLocal ? null : 'You are offline. Connect once to sign in on this device.' }); return;
+    }
     set({ phase: 'login', message: (e as Error).message }); return;
   }
   set({ offline: false });
@@ -98,6 +121,7 @@ export async function boot() {
   if (wrapS && s.localKey) {
     try { await openWith(await unwrapWithSession(wrapS, s.localKey)); return; } catch { /* session changed */ }
   }
+  if (state.staySignedIn && await openFromDevice()) { if (s.localKey && dek) await metaSet('wrap_session', await wrapWithSession(dek, s.localKey)); return; }
   set({ phase: 'unlock' });
 }
 
@@ -195,6 +219,7 @@ export async function lock(reason = 'Locked after a period of inactivity.') {
   store.unload();
   dek = null;
   await metaDel('wrap_session');
+  await metaDel('wrap_device');
   stopIdleWatch();
   set({ phase: 'unlock', message: reason });
 }
@@ -205,19 +230,25 @@ export async function logout(wipe: boolean) {
   store.unload();
   dek = null;
   stopIdleWatch();
-  if (wipe) await wipeLocalData(); else await metaDel('wrap_session');
+  if (wipe) await wipeLocalData(); else { await metaDel('wrap_session'); await metaDel('wrap_device'); await metaDel('device_key'); }
   setCsrf('');
   set({ phase: 'login', message: wipe ? 'Signed out and removed offline data from this device.' : 'You have been signed out.' });
 }
 
 export function setIdleMinutes(m: number) { set({ idleMinutes: m }); void metaSet('idleMinutes', m); }
+export function setStaySignedIn(on: boolean, idleMinutes: number) {
+  set({ staySignedIn: on, idleMinutes: on ? 0 : idleMinutes });
+  void metaSet('staySignedIn', on); void metaSet('idleMinutes', on ? 0 : idleMinutes);
+  if (dek) void rememberDevice(dek).catch(() => {});
+  if (!on) startIdleWatch();
+}
 
 // ---------- Idle lock ----------
 let last = Date.now();
 let idleTimer: ReturnType<typeof setInterval> | null = null;
 const bump = () => { last = Date.now(); };
 const EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
-function checkIdle() { if (state.phase === 'ready' && Date.now() - last > state.idleMinutes * 60_000) void lock(); }
+function checkIdle() { if (state.phase === 'ready' && state.idleMinutes > 0 && Date.now() - last > state.idleMinutes * 60_000) void lock(); }
 function startIdleWatch() {
   stopIdleWatch();
   last = Date.now();

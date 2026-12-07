@@ -77,22 +77,25 @@ let dummyHash: string | null = null;
 const getDummy = async () => (dummyHash ??= await hashPassword(token()));
 
 // ---------- Sessions ----------
+/** "Stay signed in": a device stays signed in for a year after its last use. */
+const STAY_DAYS = 365;
 const uaHash = (req: FastifyRequest) => sha(String(req.headers['user-agent'] || ''));
 
 async function createSession(req: FastifyRequest, reply: FastifyReply, user: UserRow) {
   const s = await getSettings();
   const raw = token(32); const csrf = token(24); const localKey = token(32);
   const t = now();
-  const expires = new Date(Date.now() + s.session_max_days * 86400_000).toISOString();
+  const days = s.stay_signed_in ? STAY_DAYS : s.session_max_days;
+  const expires = new Date(Date.now() + days * 86400_000).toISOString();
   await q.run(`INSERT INTO sessions (id_hash, user_id, created_at, last_seen, expires_at, ua_hash, ip, local_key, csrf, security_stamp) VALUES (?,?,?,?,?,?,?,?,?,?)`,
     sha(raw), user.id, t, t, expires, uaHash(req), req.ip, localKey, csrf, user.security_stamp);
-  setSessionCookie(req, reply, raw, s.session_max_days * 86400);
+  setSessionCookie(req, reply, raw, days * 86400);
   return { csrf, localKey };
 }
 
 export const revokeSession = (h: string) => q.run(`DELETE FROM sessions WHERE id_hash=?`, h);
 
-async function loadSession(req: FastifyRequest): Promise<SessionCtx | null> {
+async function loadSession(req: FastifyRequest, reply?: FastifyReply): Promise<SessionCtx | null> {
   const raw = req.cookies?.[SESSION_COOKIE];
   if (!raw || raw.length > 128) return null;
   const h = sha(raw);
@@ -101,20 +104,32 @@ async function loadSession(req: FastifyRequest): Promise<SessionCtx | null> {
   const s = await getSettings();
   const t = Date.now();
   const user = await q.get<UserRow>(`SELECT * FROM users WHERE id=?`, row.user_id);
-  if (!user || new Date(row.expires_at).getTime() < t || t - new Date(row.last_seen).getTime() > s.session_idle_minutes * 60_000 ||
-      row.ua_hash !== uaHash(req) || row.security_stamp !== user.security_stamp) {
+  const idleExpired = !s.stay_signed_in && t - new Date(row.last_seen).getTime() > s.session_idle_minutes * 60_000;
+  // A browser update changes the user agent; a remembered device should not be signed out for that.
+  const uaChanged = row.ua_hash !== uaHash(req);
+  if (!user || new Date(row.expires_at).getTime() < t || idleExpired ||
+      (uaChanged && !s.stay_signed_in) || row.security_stamp !== user.security_stamp) {
     await revokeSession(h);
     return null;
   }
+  if (uaChanged) await q.run(`UPDATE sessions SET ua_hash=? WHERE id_hash=?`, uaHash(req), h);
   // Sliding idle window; write at most once a minute.
   if (t - new Date(row.last_seen).getTime() > 60_000) await q.run(`UPDATE sessions SET last_seen=? WHERE id_hash=?`, now(), h);
+  // Stay signed in: push the expiry forward (at most once a day) and refresh the cookie.
+  if (s.stay_signed_in && reply && new Date(row.expires_at).getTime() - t < (STAY_DAYS - 1) * 86400_000) {
+    await q.run(`UPDATE sessions SET expires_at=? WHERE id_hash=?`, new Date(t + STAY_DAYS * 86400_000).toISOString(), h);
+    setSessionCookie(req, reply, raw, STAY_DAYS * 86400);
+  }
   return { user: { ...user, must_change_password: Number(user.must_change_password) }, sessionHash: h, csrf: row.csrf, localKey: row.local_key };
 }
 
 export async function purgeExpiredSessions() {
   const s = await getSettings();
-  const idleCut = new Date(Date.now() - s.session_idle_minutes * 60_000).toISOString();
-  await q.run(`DELETE FROM sessions WHERE expires_at < ? OR last_seen < ?`, now(), idleCut);
+  if (s.stay_signed_in) await q.run(`DELETE FROM sessions WHERE expires_at < ?`, now());
+  else {
+    const idleCut = new Date(Date.now() - s.session_idle_minutes * 60_000).toISOString();
+    await q.run(`DELETE FROM sessions WHERE expires_at < ? OR last_seen < ?`, now(), idleCut);
+  }
   await q.run(`DELETE FROM login_attempts WHERE locked_until < ? AND first_at < ?`, Date.now(), Date.now() - 24 * 3600_000);
 }
 
@@ -129,7 +144,7 @@ export async function authPlugin(app: FastifyInstance) {
     const route = req.routeOptions.url || '';
     const p = route.startsWith(config.basePath) ? '/' + route.slice(config.basePath.length) : route;
     if (!p.startsWith('/api/')) return;
-    const ctx = await loadSession(req);
+    const ctx = await loadSession(req, reply);
     if (ctx) req.auth = ctx;
     if (PUBLIC.has(p)) return;
     if (!ctx) return reply.code(401).send({ error: 'Your session has ended. Please sign in again.', code: 'unauthenticated' });
@@ -151,7 +166,7 @@ export async function authPlugin(app: FastifyInstance) {
       authenticated: true,
       user: { id: ctx.user.id, username: ctx.user.username, passwordChangedAt: ctx.user.password_changed_at },
       mustChangePassword: !!Number(ctx.user.must_change_password),
-      csrf: ctx.csrf, localKey: ctx.localKey, idleMinutes: s.session_idle_minutes, storageMode: s.storage_mode, capabilities: capabilities(),
+      csrf: ctx.csrf, localKey: ctx.localKey, idleMinutes: s.stay_signed_in ? 0 : s.session_idle_minutes, staySignedIn: !!s.stay_signed_in, storageMode: s.storage_mode, capabilities: capabilities(),
     };
   };
 

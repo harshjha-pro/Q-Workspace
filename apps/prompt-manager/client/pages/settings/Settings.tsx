@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { api, downloadUrl, ApiError, uploadForm, uploadParts, fetchBinary, getTransferChunk } from '../../lib/api';
 import { store, useStoreVersion, useSyncStatus } from '../../lib/store';
-import { useSession, changePassword, lock, logout, setIdleMinutes } from '../../lib/session';
+import { useSession, changePassword, lock, logout, setIdleMinutes, setStaySignedIn } from '../../lib/session';
 import { usePrefs, setPrefs } from '../../lib/prefs';
 import { useServerSettings, patchServerSettings, refreshServerSettings } from '../../lib/serverSettings';
 import { cacheUsage, clearFileCache, retryUpload, cancelUpload } from '../../lib/files';
@@ -136,22 +136,29 @@ function SecuritySection() {
   const [days, setDays] = useState(String(s.session_max_days));
   useEffect(() => { setIdle(String(s.session_idle_minutes)); setDays(String(s.session_max_days)); }, [s.session_idle_minutes, s.session_max_days]);
   const save = async () => {
-    try { const r = await patchServerSettings({ session_idle_minutes: Number(idle), session_max_days: Number(days) }); setIdleMinutes(r.session_idle_minutes); toast.success('Session settings saved'); }
+    try { const r = await patchServerSettings({ session_idle_minutes: Number(idle), session_max_days: Number(days) }); setIdleMinutes(r.stay_signed_in ? 0 : r.session_idle_minutes); toast.success('Session settings saved'); }
+    catch (e) { toast.error((e as Error).message); }
+  };
+  const toggleStay = async (on: boolean) => {
+    try { const r = await patchServerSettings({ stay_signed_in: on }); setStaySignedIn(r.stay_signed_in, r.session_idle_minutes); toast.success(on ? 'This app now opens straight into your workspace' : 'Idle lock turned back on'); }
     catch (e) { toast.error((e as Error).message); }
   };
   return (
     <Card>
       <CardHead title="Session" />
       <div className="card-body">
+        <Row label="Stay signed in" hint="Open straight into your workspace on devices where you have signed in once. No password, no idle lock. Signing out (or changing your password) ends it."><Switch checked={s.stay_signed_in} onChange={(v) => void toggleStay(v)} /></Row>
+        {!s.stay_signed_in && <>
         <Row label="Lock after inactivity" hint="Locks this app and expires the server session after this many idle minutes (5–1440)."><Select value={idle} onChange={(e) => setIdle(e.target.value)} style={{ width: 160 }}>{[5, 10, 15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`}</option>)}</Select></Row>
         <Row label="Maximum session length" hint="You must sign in again after this, even when active."><Select value={days} onChange={(e) => setDays(e.target.value)} style={{ width: 160 }}>{[1, 7, 14, 30, 60, 90].map((d) => <option key={d} value={d}>{d} day{d === 1 ? '' : 's'}</option>)}</Select></Row>
+        </>}
         <div className="col gap-8 mt-16 small muted">
           <div className="row gap-8"><Check style={{ width: 16, color: 'var(--success)' }} />Passwords hashed with Argon2id (64 MiB, 3 passes)</div>
           <div className="row gap-8"><Check style={{ width: 16, color: 'var(--success)' }} />HttpOnly, SameSite=Strict session cookie bound to this browser; CSRF token on every change</div>
           <div className="row gap-8"><Check style={{ width: 16, color: 'var(--success)' }} />Sign-in rate limiting with progressive lockout</div>
           <div className="row gap-8"><Check style={{ width: 16, color: 'var(--success)' }} />Offline data on this device encrypted with AES-256-GCM</div>
         </div>
-        <div className="mt-16"><Button variant="primary" onClick={save}>Save</Button></div>
+        {!s.stay_signed_in && <div className="mt-16"><Button variant="primary" onClick={save}>Save</Button></div>}
       </div>
     </Card>
   );

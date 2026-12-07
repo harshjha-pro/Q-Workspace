@@ -61,3 +61,11 @@ export async function sealBytes(key: CryptoKey, data: ArrayBuffer): Promise<Seal
 export async function openBytes(key: CryptoKey, s: Sealed): Promise<ArrayBuffer> {
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv: s.iv as BufferSource }, key, s.ct);
 }
+
+// "Stay signed in": a device-bound key (non-extractable, kept in this browser's IndexedDB) also wraps
+// the DEK so the workspace opens without the password, even offline. Signing out removes it.
+export async function generateDeviceKey(): Promise<CryptoKey> {
+  return crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+export async function wrapWithDevice(dek: CryptoKey, deviceKey: CryptoKey) { return wrapWith(deviceKey, dek); }
+export async function unwrapWithDevice(w: Wrapped, deviceKey: CryptoKey) { return unwrapWith(deviceKey, w); }

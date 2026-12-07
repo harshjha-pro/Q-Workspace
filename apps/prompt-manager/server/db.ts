@@ -188,6 +188,8 @@ export function patchRow<T = Record<string, unknown>>(entity: EntityName, id: st
 
 // ---------- Settings ----------
 export const SETTING_DEFAULTS = {
+  /** Remember each signed-in device: no idle logout, session renewed on use (up to a year without use). */
+  stay_signed_in: true,
   session_idle_minutes: 30,
   session_max_days: 30,
   upload_max_mb: 50,

@@ -214,6 +214,26 @@ test('bulk import: input title columns, AI-pasted CSV/JSON, project picture', as
   assert.equal(bad.json.results[0].status, 'error');
 });
 
+test('stay signed in: no idle expiry, renewal, user-agent change tolerated; idle lock when off', async () => {
+  const sess = await call('GET', '/api/auth/session');
+  assert.equal(sess.json.staySignedIn, true);
+  assert.equal(sess.json.idleMinutes, 0);
+  const old = new Date(Date.now() - 10 * 24 * 3600_000).toISOString();
+  const soon = new Date(Date.now() + 2 * 24 * 3600_000).toISOString();
+  await q.run(`UPDATE sessions SET last_seen=?, expires_at=?`, old, soon);
+  const r = await call('GET', '/api/sync/pull');
+  assert.equal(r.status, 200, 'idle for 10 days but still signed in');
+  assert.match(String(r.raw.headers['set-cookie'] || ''), /Max-Age=31536000/);
+  const row = (await q.get(`SELECT expires_at FROM sessions`)) as any;
+  assert.ok(new Date(row.expires_at).getTime() > Date.now() + 300 * 24 * 3600_000, 'expiry renewed');
+  const ua = await app.inject({ method: 'GET', url: '/api/sync/pull', headers: { cookie, 'user-agent': 'Browser/2.0 (updated)' } });
+  assert.equal(ua.statusCode, 200, 'browser update keeps the device signed in');
+  // Turn it off: the idle timeout applies again.
+  assert.equal((await call('PATCH', '/api/settings', { stay_signed_in: false })).status, 200);
+  assert.equal((await call('GET', '/api/auth/session')).json.idleMinutes, 30);
+  await call('PATCH', '/api/settings', { stay_signed_in: true });
+});
+
 test('templates: insert creates an independent copy', async () => {
   const tid = uid();
   await push([{ entity: 'templates', op: 'create', id: tid, data: { title: 'SWOT', content: 'SWOT for {company_name}' } }]);

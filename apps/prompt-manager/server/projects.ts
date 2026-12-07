@@ -67,6 +67,7 @@ const SETTINGS_VALIDATORS: { [K in keyof Settings]?: (v: unknown) => Settings[K]
   backup_schedule: (v) => { if (!['off', 'daily', 'weekly'].includes(v as string)) throw new MutationError('Invalid schedule'); return v as Settings['backup_schedule']; },
   backup_keep: (v) => { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 100) throw new MutationError('Keep 1–100 backups'); return n; },
   ocr_enabled: (v) => !!v,
+  stay_signed_in: (v) => !!v,
   encrypt_files: (v) => !!v,
   trash_retention_days: (v) => { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 365) throw new MutationError('Trash retention must be 1–365 days'); return n; },
   app_prefs: (v) => { if (typeof v !== 'object' || !v || Array.isArray(v)) throw new MutationError('Invalid preferences'); return { ...SETTING_DEFAULTS.app_prefs, ...(v as object) }; },
