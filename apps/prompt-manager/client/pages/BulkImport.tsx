@@ -127,7 +127,7 @@ export default function BulkImport() {
               </div>
               <span className="hint">Simple: Prompt Title, Prompt Content, Input 1 Title, Input 2 Title… Advanced adds Prompt Type, Description, Tags, Collection and Sequence.</span>
             </Field>
-            <AiTemplateHelper forLibrary={dest === 'library'} onPasteAnswer={() => { setMode('paste'); setTimeout(() => document.getElementById('paste-box')?.focus(), 50); }} />
+            <AiTemplateHelper forLibrary={dest === 'library'} onPasteAnswer={() => { setMode('paste'); setTimeout(() => document.getElementById('paste-box')?.focus(), 50); }} onUploadFile={() => { setMode('file'); setTimeout(() => inputRef.current?.click(), 50); }} />
             <Field label="2. Add your prompts">
               <Segmented label="Input" value={mode} onChange={setMode} options={[{ value: 'file', label: 'Upload file', icon: <Upload style={{ width: 14 }} /> }, { value: 'paste', label: 'Paste multiple prompts', icon: <ClipboardPaste style={{ width: 14 }} /> }]} />
             </Field>

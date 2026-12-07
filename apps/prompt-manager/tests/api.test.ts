@@ -206,6 +206,23 @@ test('bulk import: input title columns, AI-pasted CSV/JSON, project picture', as
     const t = await call('GET', `/api/import/template?kind=${kind}&format=csv`);
     assert.match(t.raw.body, /Input 1 Title,Input 2 Title,Input 3 Title/);
   }
+  // A workbook as an AI might return it: help sheet first, prompts on a renamed sheet, a 4th input column.
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet('How to use').addRow(['Fill one prompt per row']);
+  const ws = wb.addWorksheet('Filled prompts');
+  ws.addRow(['Prompt Title', 'Prompt Content', 'Input 1 Title', 'Input 2 Title', 'Input 3 Title', 'Input 4 Title']);
+  ws.addRow(['Launch Email', 'Write a launch email for {Product name}.\nKeep it short.', 'Product name', 'Audience', 'Tone?', 'Launch date']);
+  const xm = multipart({ destination: 'library', default_type: 'optional' }, { name: 'prompts-filled.xlsx', content: Buffer.from(await wb.xlsx.writeBuffer()) });
+  const xr = (await app.inject({ method: 'POST', url: '/api/import/preview', payload: xm.payload, headers: { ...xm.headers, cookie, 'x-ppm-csrf': csrf } })).json();
+  assert.equal(xr.summary.valid, 1, JSON.stringify(xr.structureErrors));
+  assert.deepEqual(xr.rows[0].variables.map((x: any) => x.name), ['Product name', 'Audience', 'Tone', 'Launch date']);
+  assert.equal(xr.rows[0].content, 'Write a launch email for {Product name}.\nKeep it short.');
+  // The downloaded Excel template itself imports its example rows.
+  const tx = await call('GET', '/api/import/template?kind=simple&format=xlsx');
+  const tm = multipart({ destination: 'library', default_type: 'optional' }, { name: 'prompt-import-simple.xlsx', content: tx.raw.rawPayload });
+  const tr = (await app.inject({ method: 'POST', url: '/api/import/preview', payload: tm.payload, headers: { ...tm.headers, cookie, 'x-ppm-csrf': csrf } })).json();
+  assert.equal(tr.summary.total, 3, JSON.stringify(tr.structureErrors));
   // Project display picture: small data URLs only.
   const pid = uid();
   const ok = await push([{ entity: 'projects', op: 'create', id: pid, data: { name: 'Pic', avatar: 'data:image/webp;base64,UklGRg==' } }]);

@@ -560,3 +560,5 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .vault-loc svg { width: 12px; height: 12px; color: var(--text-3); flex: none; }
 .ai-helper { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-lg); padding: 14px; background: var(--surface); }
 .ai-helper-text { white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 12px; background: var(--surface-2); border-radius: var(--radius); padding: 12px; margin: 8px 0 0; max-height: 320px; overflow: auto; }
+.ai-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 14px; }
+.ai-steps li::marker { font-weight: 700; color: var(--accent-text); }

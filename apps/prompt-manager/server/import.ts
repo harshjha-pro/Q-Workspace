@@ -121,16 +121,28 @@ async function parseXlsx(buf: Buffer) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as any); } catch { return { recs: [], structure: ['This is not a valid Excel (.xlsx) file.'] }; }
-  const ws = wb.getWorksheet('Prompts') ?? wb.worksheets[0];
-  if (!ws) return { recs: [], structure: ['The workbook has no sheets.'] };
-  const rows: unknown[][] = [];
-  ws.eachRow({ includeEmpty: false }, (row) => {
-    rows.push((row.values as unknown[]).slice(1).map((v: any) => {
-      if (v == null) return '';
-      if (typeof v === 'object') return v.richText ? v.richText.map((r: any) => r.text).join('') : v.text ?? v.result ?? (v instanceof Date ? v.toISOString() : '');
-      return v;
-    }));
-  });
+  if (!wb.worksheets.length) return { recs: [], structure: ['The workbook has no sheets.'] };
+  const read = (ws: any) => {
+    const rows: unknown[][] = [];
+    ws.eachRow({ includeEmpty: false }, (row: any) => {
+      rows.push((row.values as unknown[]).slice(1).map((v: any) => {
+        if (v == null) return '';
+        if (typeof v === 'object') return v.richText ? v.richText.map((r: any) => r.text).join('') : v.text ?? v.result ?? (v instanceof Date ? v.toISOString() : '');
+        return v;
+      }));
+    });
+    return rows;
+  };
+  // Prefer the "Prompts" sheet, otherwise the first sheet that has Prompt Title + Prompt Content columns
+  // (AI tools sometimes rename or reorder sheets).
+  const sheets = [wb.getWorksheet('Prompts'), ...wb.worksheets].filter(Boolean);
+  let rows: unknown[][] = read(sheets[0]);
+  for (const ws of sheets) {
+    const r = read(ws);
+    const head = r.find((x) => x.some((c) => String(c ?? '').trim()));
+    const m = mapHeaders((head ?? []).map((c) => String(c ?? '')));
+    if (m.title !== undefined && m.content !== undefined) { rows = r; break; }
+  }
   return fromTable(rows);
 }
 
