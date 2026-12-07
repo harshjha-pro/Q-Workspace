@@ -152,14 +152,26 @@ test('files: validation, encryption at rest, versions, extraction, search', asyn
 });
 
 test('bulk import: preview, validation, duplicates, collections, error report', async () => {
-  const csv = 'Prompt Title,Prompt Content,Prompt Type,Tags,Collection,Sequence\n' +
-    '"Competitor Analysis","Analyze competitors in {industry}.\nLine two, with comma",Mandatory,"a,b",Business Research,2\n' +
-    '"Industry Research","Study {industry}.",,,Business Research,1\n' +
-    '"Market Research","Dup title",Optional,,,\n' +
-    ',"No title",Optional,,,\n' +
-    '"Bad type","x",Maybe,,,\n' +
-    '"Bad seq","x",Optional,,Business Research,abc\n';
-  const m = multipart({ destination: 'project', project_id: subId, default_type: 'optional' }, { name: 'prompts.csv', content: csv });
+  const XL = (await import('exceljs')).default;
+  const book = new XL.Workbook();
+  const sh = book.addWorksheet('Prompts');
+  for (const row of [
+    ['Prompt Title', 'Prompt Content', 'Prompt Type', 'Tags', 'Collection', 'Sequence'],
+    ['Competitor Analysis', 'Analyze competitors in {industry}.\nLine two, with comma', 'Mandatory', 'a,b', 'Business Research', 2],
+    ['Industry Research', 'Study {industry}.', '', '', 'Business Research', 1],
+    ['Market Research', 'Dup title', 'Optional', '', '', ''],
+    ['', 'No title', 'Optional', '', '', ''],
+    ['Bad type', 'x', 'Maybe', '', '', ''],
+    ['Bad seq', 'x', 'Optional', '', 'Business Research', 'abc'],
+  ]) sh.addRow(row);
+  const xlsx = Buffer.from(await book.xlsx.writeBuffer());
+  // CSV and JSON files are refused: Excel only.
+  for (const name of ['prompts.csv', 'prompts.json']) {
+    const bad = multipart({ destination: 'project', project_id: subId, default_type: 'optional' }, { name, content: 'Prompt Title,Prompt Content\nA,B\n' });
+    const br = await app.inject({ method: 'POST', url: '/api/import/preview', payload: bad.payload, headers: { ...bad.headers, cookie, 'x-ppm-csrf': csrf } });
+    assert.equal(br.statusCode, 415, name);
+  }
+  const m = multipart({ destination: 'project', project_id: subId, default_type: 'optional' }, { name: 'prompts.xlsx', content: xlsx });
   const r = await app.inject({ method: 'POST', url: '/api/import/preview', payload: m.payload, headers: { ...m.headers, cookie, 'x-ppm-csrf': csrf } });
   const p = r.json();
   assert.equal(p.summary.total, 6);
@@ -179,8 +191,9 @@ test('bulk import: preview, validation, duplicates, collections, error report', 
   // Original never overwritten.
   assert.equal(((await q.get(`SELECT content FROM prompts WHERE id=?`, promptId)) as any).content, 'Research {company_name} in {industry}.');
   // Templates download
-  const t = await call('GET', '/api/import/template?kind=advanced&format=xlsx');
+  const t = await call('GET', '/api/import/template');
   assert.equal(t.status, 200);
+  assert.match(String(t.raw.headers['content-disposition']), /prompt-import-template\.xlsx/);
   const json = await call('POST', '/api/import/preview', { destination: 'library', default_type: 'mandatory', paste: 'First\nBody one {x}\n---\nSecond\nBody two' });
   assert.equal(json.json.summary.valid, 2);
   assert.equal(json.json.rows[0].type, 'mandatory');
@@ -202,10 +215,6 @@ test('bulk import: input title columns, AI-pasted CSV/JSON, project picture', as
   assert.equal(c.json.imported, 2);
   const saved = (await q.get(`SELECT variables FROM templates WHERE title='Launch Plan' AND deleted=0`)) as any;
   assert.equal(JSON.parse(saved.variables).length, 4, 'declared inputs survive save');
-  for (const kind of ['simple', 'advanced']) {
-    const t = await call('GET', `/api/import/template?kind=${kind}&format=csv`);
-    assert.match(t.raw.body, /Input 1 Title,Input 2 Title,Input 3 Title/);
-  }
   // A workbook as an AI might return it: help sheet first, prompts on a renamed sheet, a 4th input column.
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
@@ -219,8 +228,12 @@ test('bulk import: input title columns, AI-pasted CSV/JSON, project picture', as
   assert.deepEqual(xr.rows[0].variables.map((x: any) => x.name), ['Product name', 'Audience', 'Tone', 'Launch date']);
   assert.equal(xr.rows[0].content, 'Write a launch email for {Product name}.\nKeep it short.');
   // The downloaded Excel template itself imports its example rows.
-  const tx = await call('GET', '/api/import/template?kind=simple&format=xlsx');
-  const tm = multipart({ destination: 'library', default_type: 'optional' }, { name: 'prompt-import-simple.xlsx', content: tx.raw.rawPayload });
+  const tx = await call('GET', '/api/import/template');
+  const tb = new ExcelJS.Workbook();
+  await tb.xlsx.load(tx.raw.rawPayload as any);
+  const { TEMPLATE_HEADERS } = await import('../server/import');
+  assert.deepEqual((tb.getWorksheet('Prompts')!.getRow(1).values as any[]).slice(1), TEMPLATE_HEADERS);
+  const tm = multipart({ destination: 'library', default_type: 'optional' }, { name: 'prompt-import-template.xlsx', content: tx.raw.rawPayload });
   const tr = (await app.inject({ method: 'POST', url: '/api/import/preview', payload: tm.payload, headers: { ...tm.headers, cookie, 'x-ppm-csrf': csrf } })).json();
   assert.equal(tr.summary.total, 3, JSON.stringify(tr.structureErrors));
   // Project display picture: small data URLs only.

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Upload, Download, FileSpreadsheet, FileJson, FileText, ClipboardPaste, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Copy, ShieldCheck, Library, FolderKanban, RefreshCw, CloudOff, FileUp, ArrowRight, Sparkles } from 'lucide-react';
+import { Upload, Download, FileSpreadsheet, ClipboardPaste, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Copy, ShieldCheck, Library, FolderKanban, RefreshCw, CloudOff, FileUp, ArrowRight, Sparkles } from 'lucide-react';
 import { useStoreVersion, store } from '../lib/store';
 import { api, apiUrl, downloadUrl, ApiError, uploadParts, getTransferChunk } from '../lib/api';
 import { topProjects, projectLabel } from '../lib/data';
@@ -11,7 +11,6 @@ import { ProjectSelect } from '../components/domain';
 import { AiTemplateHelper } from '../components/AiTemplateHelper';
 import { usePageMeta } from '../layout/AppShell';
 
-type Fmt = 'csv' | 'xlsx' | 'json';
 interface Row { row: number; title: string; content: string; type: 'mandatory' | 'optional'; typeFromFile: boolean; description: string; tags: string[]; collection: string; sequence: number | null; variables: { name: string; required: boolean; declared?: boolean }[]; status: 'ok' | 'error' | 'duplicate'; errors: string[]; warnings: string[]; duplicateOf?: string }
 interface Preview { previewId: string; filename: string; destination: string; projectId: string | null; defaultType: string; structureErrors: string[]; rows: Row[]; summary: { total: number; valid: number; duplicates: number; errors: number } }
 interface Result { jobId: string; total: number; imported: number; skipped: number; failed: number; duplicates: number; collections: number }
@@ -29,7 +28,6 @@ export default function BulkImport() {
   const [step, setStep] = useState(destParam ? 1 : 0);
   const [dest, setDest] = useState<'library' | 'project'>(destParam === 'library' ? 'library' : 'project');
   const [projectId, setProjectId] = useState(destParam && destParam !== 'library' ? destParam : topProjects()[0]?.id ?? '');
-  const [fmt, setFmt] = useState<Fmt>('csv');
   const [mode, setMode] = useState<'file' | 'paste'>('file');
   const [file, setFile] = useState<File | null>(null);
   const [paste, setPaste] = useState('');
@@ -44,6 +42,11 @@ export default function BulkImport() {
   const [result, setResult] = useState<Result | null>(null);
   const [over, setOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const pickFile = (f?: File | null) => {
+    if (!f) return;
+    if (!/\.xlsx$/i.test(f.name)) { toast.error('Upload the Excel template (.xlsx). Save the file as an Excel Workbook first.'); return; }
+    setFile(f); setError(null);
+  };
   useEffect(() => { if (destParam === 'library') setDest('library'); }, [destParam]);
 
   const destLabel = dest === 'library' ? 'Global Prompt Template Library' : projectLabel(projectId);
@@ -119,28 +122,26 @@ export default function BulkImport() {
         <Card>
           <CardHead title="Upload your file" sub={<>Importing into <span className="strong">{destLabel}</span> · <button className="btn-link" style={{ border: 0, background: 'none', color: 'var(--primary)', cursor: 'pointer', padding: 0 }} onClick={() => setStep(0)}>change</button></>} />
           <div className="card-body col gap-16">
-            <Field label="1. Get a template (optional)">
+            <Field label="1. Get the Excel template">
               <div className="row row-wrap gap-8">
-                <Segmented label="Format" value={fmt} onChange={setFmt} options={[{ value: 'csv', label: 'CSV', icon: <FileText style={{ width: 14 }} /> }, { value: 'xlsx', label: 'Excel', icon: <FileSpreadsheet style={{ width: 14 }} /> }, { value: 'json', label: 'JSON', icon: <FileJson style={{ width: 14 }} /> }]} />
-                <Button size="sm" variant="soft" icon={<Download />} onClick={() => downloadUrl(`/api/import/template?kind=simple&format=${fmt}`)}>Simple template</Button>
-                <Button size="sm" variant="ghost" icon={<Download />} onClick={() => downloadUrl(`/api/import/template?kind=advanced&format=${fmt}`)}>Advanced template</Button>
+                <Button size="sm" variant="soft" icon={<FileSpreadsheet />} onClick={() => downloadUrl('/api/import/template')}>Download Excel template</Button>
               </div>
-              <span className="hint">Simple: Prompt Title, Prompt Content, Input 1 Title, Input 2 Title… Advanced adds Prompt Type, Description, Tags, Collection and Sequence.</span>
+              <span className="hint">Columns: Prompt Title, Prompt Content, Prompt Type, Description, Tags, Collection, Sequence, Input 1 Title, Input 2 Title, Input 3 Title. Only Prompt Title and Prompt Content are required.</span>
             </Field>
-            <AiTemplateHelper forLibrary={dest === 'library'} onPasteAnswer={() => { setMode('paste'); setTimeout(() => document.getElementById('paste-box')?.focus(), 50); }} onUploadFile={() => { setMode('file'); setTimeout(() => inputRef.current?.click(), 50); }} />
+            <AiTemplateHelper forLibrary={dest === 'library'} onUploadFile={() => { setMode('file'); setTimeout(() => inputRef.current?.click(), 50); }} />
             <Field label="2. Add your prompts">
-              <Segmented label="Input" value={mode} onChange={setMode} options={[{ value: 'file', label: 'Upload file', icon: <Upload style={{ width: 14 }} /> }, { value: 'paste', label: 'Paste multiple prompts', icon: <ClipboardPaste style={{ width: 14 }} /> }]} />
+              <Segmented label="Input" value={mode} onChange={setMode} options={[{ value: 'file', label: 'Upload Excel file', icon: <Upload style={{ width: 14 }} /> }, { value: 'paste', label: 'Paste multiple prompts', icon: <ClipboardPaste style={{ width: 14 }} /> }]} />
             </Field>
             {mode === 'file' ? (
               <div className={cx('dropzone', over && 'over')} onClick={() => inputRef.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click(); }}
-                onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) setFile(f); }}>
+                onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); pickFile(e.dataTransfer.files[0]); }}>
                 <span className="icon-tile lg"><FileUp /></span>
-                {file ? <><div className="strong">{file.name}</div><div className="small muted">{(file.size / 1024).toFixed(1)} KB · tap to choose a different file</div></> : <><div className="strong">Drag & drop your file here</div><div className="small muted">or <span style={{ color: 'var(--primary)', fontWeight: 600 }}>choose file</span> · CSV, Excel (.xlsx) or JSON</div></>}
-                <input ref={inputRef} type="file" accept=".csv,.tsv,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+                {file ? <><div className="strong">{file.name}</div><div className="small muted">{(file.size / 1024).toFixed(1)} KB · tap to choose a different file</div></> : <><div className="strong">Drag & drop your Excel file here</div><div className="small muted">or <span style={{ color: 'var(--primary)', fontWeight: 600 }}>choose file</span> · Excel (.xlsx)</div></>}
+                <input ref={inputRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
               </div>
             ) : (
-              <Field hint={<>Paste the AI’s answer (CSV or JSON, with or without the ``` block), rows copied from a spreadsheet, or prompts separated by a line with <code>---</code> (first line of each block is its title).</>}>
-                <Textarea id="paste-box" rows={mobile ? 10 : 12} className="code" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Prompt Title,Prompt Content,Input 1 Title,Input 2 Title\n"Market Research","Conduct detailed market research for {Company name}.","Company name","Industry"'} />
+              <Field hint={<>Paste rows copied from the Excel template (including the header row), or write prompts separated by a line with <code>---</code> — the first line of each block is its title.</>}>
+                <Textarea id="paste-box" rows={mobile ? 10 : 12} className="code" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Market Research\nConduct detailed market research for {Company name}.\n---\nCompetitor Analysis\nCompare the five most important competitors in a table.'} />
               </Field>
             )}
             <Field label="3. Default classification" hint="Applied to prompts that don’t specify a Prompt Type.">

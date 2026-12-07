@@ -43,59 +43,42 @@ function mapHeaders(headers: string[]) {
 }
 
 const INPUT_HEADERS = ['Input 1 Title', 'Input 2 Title', 'Input 3 Title'];
-const SIMPLE_HEADERS = ['Prompt Title', 'Prompt Content', ...INPUT_HEADERS];
-const SIMPLE_SAMPLE = [
-  ['Market Research', 'Conduct detailed market research for {Company name}. Cover market size, growth and key customer segments.', 'Company name', 'Industry', 'Region'],
-  ['Competitor Analysis', 'Identify and compare the five most important competitors. Summarise each in a table.', 'Company name', 'Industry', ''],
-  ['Business Strategy', 'Develop a 12-month growth strategy with clear priorities and milestones.', 'Company name', 'Target customers', 'Budget'],
-];
-const ADV_HEADERS = ['Prompt Title', 'Prompt Content', 'Prompt Type', 'Description', 'Tags', 'Collection', 'Sequence', ...INPUT_HEADERS];
-const ADV_SAMPLE = [
-  ['Market Research', 'Conduct detailed market research for {Company name}. Cover market size, growth and key customer segments.', 'Mandatory', 'Market analysis', 'research,market', 'Business Research', '1', 'Company name', 'Industry', 'Region'],
-  ['Competitor Analysis', 'Identify and compare the five most important competitors. Summarise each in a table.', 'Mandatory', 'Competitor research', 'competitors,research', 'Business Research', '2', 'Company name', 'Industry', ''],
-  ['SWOT Analysis', 'Prepare a SWOT analysis for {Company name}.\nInclude:\n- Strengths\n- Weaknesses\n- Opportunities\n- Threats', 'Optional', 'Strategic analysis', 'strategy,swot', 'Business Research', '3', 'Company name', 'Time horizon?', ''],
+/** The one import template (Excel). Only Prompt Title and Prompt Content are required. */
+export const TEMPLATE_HEADERS = ['Prompt Title', 'Prompt Content', 'Prompt Type', 'Description', 'Tags', 'Collection', 'Sequence', ...INPUT_HEADERS];
+export const TEMPLATE_FILE = 'prompt-import-template.xlsx';
+const TEMPLATE_SAMPLE = [
+  ['Market Research', 'Conduct detailed market research for {Company name}. Cover market size, growth and key customer segments.', 'Mandatory', 'Market analysis', 'research,market', 'Business Research', 1, 'Company name', 'Industry', 'Region'],
+  ['Competitor Analysis', 'Identify and compare the five most important competitors. Summarise each in a table.', 'Mandatory', 'Competitor research', 'competitors,research', 'Business Research', 2, 'Company name', 'Industry', ''],
+  ['SWOT Analysis', 'Prepare a SWOT analysis for {Company name}.\nInclude:\n- Strengths\n- Weaknesses\n- Opportunities\n- Threats', 'Optional', 'Strategic analysis', 'strategy,swot', 'Business Research', 3, 'Company name', 'Time horizon?', ''],
 ];
 
-async function buildTemplate(kind: 'simple' | 'advanced', format: 'csv' | 'xlsx' | 'json'): Promise<{ body: Buffer; mime: string; name: string }> {
-  const headers = kind === 'simple' ? SIMPLE_HEADERS : ADV_HEADERS;
-  const rows = kind === 'simple' ? SIMPLE_SAMPLE : ADV_SAMPLE;
-  const name = `prompt-import-${kind}`;
-  if (format === 'csv') return { body: Buffer.from('﻿' + Papa.unparse([headers, ...rows], { newline: '\r\n' })), mime: 'text/csv', name: name + '.csv' };
-  if (format === 'json') {
-    const prompts = rows.map((r) => kind === 'simple' ? { title: r[0], content: r[1], inputs: r.slice(2).filter(Boolean) } : {
-      title: r[0], content: r[1], type: r[2].toLowerCase(), description: r[3], tags: r[4].split(','), collection: r[5], sequence: Number(r[6]), inputs: r.slice(7).filter(Boolean),
-    });
-    return { body: Buffer.from(JSON.stringify({ prompts }, null, 2)), mime: 'application/json', name: name + '.json' };
-  }
+async function buildTemplate(): Promise<{ body: Buffer; mime: string; name: string }> {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Prompts');
-  ws.addRow(headers);
-  rows.forEach((r) => ws.addRow(kind === 'advanced' ? r.map((v, i) => (i === 6 ? Number(v) : v)) : r));
+  ws.addRow(TEMPLATE_HEADERS);
+  TEMPLATE_SAMPLE.forEach((r) => ws.addRow(r));
   ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000000' } };
   ws.columns.forEach((c, i) => { c.width = i === 1 ? 70 : i === 0 ? 28 : 20; c.alignment = { wrapText: true, vertical: 'top' }; });
   ws.views = [{ state: 'frozen', ySplit: 1 }];
-  if (kind === 'advanced') {
-    (ws as any).dataValidations?.add?.('C2:C5000', { type: 'list', allowBlank: true, formulae: ['"Mandatory,Optional"'] });
-  }
+  (ws as any).dataValidations?.add?.('C2:C5000', { type: 'list', allowBlank: true, formulae: ['"Mandatory,Optional"'] });
   const help = wb.addWorksheet('How to use');
   const lines = [
-    'Fill one prompt per row on the "Prompts" sheet. Keep the header row.',
-    'Prompt Title and Prompt Content are required. Line breaks inside a cell are preserved.',
-    'Inputs: put each input title (e.g. "Company name", "Industry") in its own "Input N Title" column. Add more columns (Input 4 Title, Input 5 Title, …) if needed.',
+    'Fill one prompt per row on the "Prompts" sheet. Keep the header row. Delete the example rows.',
+    'Required: Prompt Title and Prompt Content. Every other column is optional and can be left empty.',
+    'Line breaks inside a cell are kept.',
+    'Inputs: put each input title (e.g. "Company name", "Industry") in its own "Input N Title" column. Add more columns at the end (Input 4 Title, Input 5 Title, …) if needed.',
     'To fill an input inside the text, write its title in braces, e.g. {Company name}. Inputs not written in the text are added at the end of the completed prompt.',
     'Add ? after an input title to make it optional, e.g. "Region?".',
-    ...(kind === 'advanced' ? [
-      'Prompt Type: Mandatory or Optional. Leave blank to use the default you choose during import.',
-      'Tags: separate with commas. Collection: prompts with the same collection name are grouped.',
-      'Sequence: a whole number setting the order inside the collection.',
-    ] : []),
+    'Prompt Type: Mandatory or Optional. Leave blank to use the default you choose during import.',
+    'Tags: separate with commas. Collection: prompts with the same collection name are grouped into a workflow.',
+    'Sequence: a whole number setting the order inside the collection.',
     'Existing prompts are never overwritten. Duplicates are shown for review before import.',
   ];
   lines.forEach((l) => help.addRow([l]));
   help.getColumn(1).width = 110;
-  return { body: Buffer.from(await wb.xlsx.writeBuffer()), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: name + '.xlsx' };
+  return { body: Buffer.from(await wb.xlsx.writeBuffer()), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: TEMPLATE_FILE };
 }
 
 // ---------- Parsing ----------
@@ -282,10 +265,7 @@ async function validate(recs: RawRec[], defaultType: PType, destination: 'librar
 // ---------- Routes ----------
 export async function importRoutes(app: FastifyInstance) {
   app.get('/api/import/template', async (req, reply) => {
-    const q = req.query as { kind?: string; format?: string };
-    const kind = q.kind === 'advanced' ? 'advanced' : 'simple';
-    const format = (['csv', 'xlsx', 'json'].includes(q.format || '') ? q.format : 'csv') as 'csv' | 'xlsx' | 'json';
-    const t = await buildTemplate(kind, format);
+    const t = await buildTemplate();
     reply.header('Content-Type', t.mime).header('Content-Disposition', `attachment; filename="${t.name}"`).header('Cache-Control', 'no-store');
     return reply.send(t.body);
   });
@@ -304,11 +284,8 @@ export async function importRoutes(app: FastifyInstance) {
       filename = part.filename.replace(/[\u0000-\u001f]/g, '').slice(0, 200);
       const ext = (filename.split('.').pop() || '').toLowerCase();
       format = ext;
-      if (ext === 'csv' || ext === 'tsv' || ext === 'txt') parsed = parseCsv(buf.toString('utf8'), ext === 'tsv' ? '\t' : undefined);
-      else if (ext === 'xlsx') parsed = await parseXlsx(buf);
-      else if (ext === 'json') parsed = parseJson(buf.toString('utf8'));
-      else if (ext === 'xls') return reply.code(415).send({ error: 'Old .xls workbooks are not supported. In Excel choose File → Save As → Excel Workbook (.xlsx).' });
-      else return reply.code(415).send({ error: 'Upload a .csv, .xlsx or .json file.' });
+      if (ext === 'xlsx') parsed = await parseXlsx(buf);
+      else return reply.code(415).send({ error: 'Upload the filled Excel template (.xlsx). In Excel or Google Sheets use File → Download / Save As → Excel Workbook (.xlsx).' });
     } else if ((req.body as any)?.upload_id) {
       // File sent in parts (platforms that cap request size).
       fields = req.body as Record<string, string>;
@@ -319,10 +296,8 @@ export async function importRoutes(app: FastifyInstance) {
         const ext = (filename.split('.').pop() || '').toLowerCase();
         format = ext;
         const buf = await fsp.readFile(a.file);
-        if (ext === 'csv' || ext === 'tsv' || ext === 'txt') parsed = parseCsv(buf.toString('utf8'), ext === 'tsv' ? '\t' : undefined);
-        else if (ext === 'xlsx') parsed = await parseXlsx(buf);
-        else if (ext === 'json') parsed = parseJson(buf.toString('utf8'));
-        else return reply.code(415).send({ error: 'Upload a .csv, .xlsx or .json file.' });
+        if (ext === 'xlsx') parsed = await parseXlsx(buf);
+        else return reply.code(415).send({ error: 'Upload the filled Excel template (.xlsx). In Excel or Google Sheets use File → Download / Save As → Excel Workbook (.xlsx).' });
       } finally { await fsp.rm(a.file, { force: true }); }
     } else {
       fields = (req.body as Record<string, string>) || {};
