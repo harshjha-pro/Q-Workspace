@@ -217,7 +217,7 @@ test('bulk import: input title columns, AI-pasted CSV/JSON, project picture', as
 test('stay signed in: no idle expiry, renewal, user-agent change tolerated; idle lock when off', async () => {
   const sess = await call('GET', '/api/auth/session');
   assert.equal(sess.json.staySignedIn, true);
-  assert.equal(sess.json.idleMinutes, 0);
+  assert.equal(sess.json.idleMinutes, 365 * 1440); // older app versions read this literally
   const old = new Date(Date.now() - 10 * 24 * 3600_000).toISOString();
   const soon = new Date(Date.now() + 2 * 24 * 3600_000).toISOString();
   await q.run(`UPDATE sessions SET last_seen=?, expires_at=?`, old, soon);

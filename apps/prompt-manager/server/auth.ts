@@ -166,7 +166,7 @@ export async function authPlugin(app: FastifyInstance) {
       authenticated: true,
       user: { id: ctx.user.id, username: ctx.user.username, passwordChangedAt: ctx.user.password_changed_at },
       mustChangePassword: !!Number(ctx.user.must_change_password),
-      csrf: ctx.csrf, localKey: ctx.localKey, idleMinutes: s.stay_signed_in ? 0 : s.session_idle_minutes, staySignedIn: !!s.stay_signed_in, storageMode: s.storage_mode, capabilities: capabilities(),
+      csrf: ctx.csrf, localKey: ctx.localKey, idleMinutes: s.stay_signed_in ? STAY_DAYS * 1440 : s.session_idle_minutes, staySignedIn: !!s.stay_signed_in, storageMode: s.storage_mode, capabilities: capabilities(),
     };
   };
 

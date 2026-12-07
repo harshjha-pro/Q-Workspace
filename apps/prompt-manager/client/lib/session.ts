@@ -43,10 +43,10 @@ function applyServer(s: ServerSession) {
   if (s.csrf) setCsrf(s.csrf);
   applyCaps(s.capabilities);
   const stay = s.staySignedIn ?? state.staySignedIn;
-  set({ username: s.user?.username ?? state.username, idleMinutes: s.idleMinutes ?? state.idleMinutes, storageMode: s.storageMode ?? state.storageMode, staySignedIn: stay });
+  set({ username: s.user?.username ?? state.username, idleMinutes: stay ? 0 : s.idleMinutes ?? state.idleMinutes, storageMode: s.storageMode ?? state.storageMode, staySignedIn: stay });
   void metaSet('staySignedIn', stay);
   if (s.user?.username) void metaSet('username', s.user.username);
-  if (s.idleMinutes != null) void metaSet('idleMinutes', s.idleMinutes);
+  if (s.idleMinutes != null) void metaSet('idleMinutes', stay ? 0 : s.idleMinutes);
 }
 
 async function rememberDevice(key: CryptoKey) {
@@ -60,6 +60,25 @@ async function openFromDevice(): Promise<boolean> {
   const w = await metaGet<Wrapped>('wrap_device');
   if (!dk || !w) return false;
   try { await openWith(await unwrapWithDevice(w, dk)); return true; } catch { return false; }
+}
+
+/**
+ * Signed in on the server but the local copy can't be opened without the password (e.g. it was
+ * locked by an older version). With nothing waiting to sync, start a fresh local copy and
+ * download everything again instead of asking for the password.
+ */
+async function openFresh(localKey: string): Promise<boolean> {
+  try {
+    const db = await idb();
+    if (((await metaGet<number>('pendingCount')) ?? 0) > 0 || (await db.count('outbox')) > 0 || (await db.count('uploads')) > 0) return false;
+    const key = await generateDek();
+    await clearReplica();
+    await metaSet('offlineFiles', []);
+    await metaDel('wrap_pw'); // wrapped the old key; a new one is saved at the next password sign-in
+    await metaSet('wrap_session', await wrapWithSession(key, localKey));
+    await openWith(key);
+    return true;
+  } catch { return false; }
 }
 
 async function openWith(key: CryptoKey) {
@@ -122,6 +141,7 @@ export async function boot() {
     try { await openWith(await unwrapWithSession(wrapS, s.localKey)); return; } catch { /* session changed */ }
   }
   if (state.staySignedIn && await openFromDevice()) { if (s.localKey && dek) await metaSet('wrap_session', await wrapWithSession(dek, s.localKey)); return; }
+  if (state.staySignedIn && s.localKey && await openFresh(s.localKey)) return;
   set({ phase: 'unlock' });
 }
 
