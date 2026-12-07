@@ -26,6 +26,7 @@ export default function EmpHome() {
   const links = [
     { label: "Today's Work", icon: <ListChecks size={18} />, to: `/day/${t}` },
     { label: 'This Week', icon: <CalendarRange size={18} />, to: '/week' },
+    { label: 'My Projects', icon: <FolderOpen size={18} />, to: '/projects' },
     { label: 'Calendar', icon: <CalendarDays size={18} />, to: '/calendar' },
     { label: 'Analytics', icon: <BarChart3 size={18} />, to: '/analytics' },
     { label: 'Achievements', icon: <Trophy size={18} />, to: '/achievements' },
@@ -39,7 +40,7 @@ export default function EmpHome() {
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat icon={<Clock size={18} />} value={fmtH(sumH(todays))} label="Hours Logged" onClick={() => nav(`/day/${t}`)} />
-        <Stat icon={<FolderOpen size={18} />} value={projects} label="Projects Touched" tone="sky" />
+        <Stat icon={<FolderOpen size={18} />} value={projects} label="Projects Touched" tone="sky" onClick={() => nav('/projects')} />
         <Stat icon={<CheckCircle2 size={18} />} value={stagesDone} label="Stages Completed" tone="green" />
         <Stat icon={<Trophy size={18} />} value={applause.length} label="Achievements" tone="amber" onClick={() => nav('/achievements')} />
       </div>

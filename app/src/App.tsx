@@ -19,6 +19,7 @@ import DataExport from './pages/emp/DataExport'
 import Profile from './pages/emp/Profile'
 import More from './pages/emp/More'
 import Correction from './pages/emp/Correction'
+import { MyProjects, MyProjectDetail } from './pages/emp/Projects'
 import AdminHome from './pages/admin/Home'
 import { EmployeesList, EmployeeDetail } from './pages/admin/Employees'
 import { ProjectsList, ProjectForm } from './pages/admin/Projects'
@@ -68,6 +69,8 @@ export default function App() {
           <Route index element={<EmpHome />} />
           <Route path="add" element={<AddWork />} />
           <Route path="week" element={<WeekView />} />
+          <Route path="projects" element={<MyProjects />} />
+          <Route path="projects/:id" element={<MyProjectDetail />} />
           <Route path="calendar" element={<CalendarView />} />
           <Route path="day/:date" element={<DayDetail />} />
           <Route path="correction" element={<Correction />} />

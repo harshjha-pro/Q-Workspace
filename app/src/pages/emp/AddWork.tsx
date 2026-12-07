@@ -38,6 +38,8 @@ export default function AddWork() {
     } else if (sp.get('copyDay')) {
       const es = entriesOn(u.id, sp.get('copyDay')!)
       if (es.length) rows = es.map(fromEntry)
+    } else if (sp.get('project') && assignedProjects(u.id).some((p) => p.id === sp.get('project'))) {
+      rows = [{ ...blank(), sel: `p:${sp.get('project')}` }]
     }
     const mode: Mode = !d || d === t ? 'Today' : d === addDays(t, -1) ? 'Yesterday' : 'Select Date'
     return { mode, date: d ?? t, rows }

@@ -27,6 +27,7 @@ type NavItem = { to: string; label: string; icon: ReactNode; end?: boolean; matc
 const EMP_NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: <Home size={20} />, end: true },
   { to: '/week', label: 'Work', icon: <Briefcase size={20} />, match: ['/week', '/add', '/day', '/correction'] },
+  { to: '/projects', label: 'Projects', icon: <FolderKanban size={20} /> },
   { to: '/calendar', label: 'Calendar', icon: <CalendarDays size={20} /> },
   { to: '/analytics', label: 'Analytics', icon: <BarChart3 size={20} /> },
   { to: '/achievements', label: 'Awards', icon: <Trophy size={20} /> },
