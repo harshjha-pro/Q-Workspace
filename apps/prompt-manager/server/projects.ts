@@ -11,17 +11,27 @@ import { config, s3Configured } from './config';
 
 const pick = (o: any, keys: string[]) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 
-async function duplicateProject(srcId: string, parentId: string | null, name: string, includeFiles: boolean, map = new Map<string, string>()): Promise<string> {
+/** What a project copy carries over. Subprojects are always copied, with the same choices. */
+export interface CopyParts {
+  /** Description, icon / picture, colour, status, tags, saved input values, notes and tasks. */
+  details: boolean;
+  /** Prompts (fresh version history) and the collections built from them. */
+  prompts: boolean;
+  /** Attachments with all their versions (storage is shared with the original). */
+  files: boolean;
+}
+
+async function duplicateProject(srcId: string, parentId: string | null, name: string, parts: CopyParts): Promise<string> {
   const src = (await getRow<Project>('projects', srcId))!;
   const newId = uuid();
-  map.set(srcId, newId);
-  await createRecord('projects', newId, { ...pick(src, ENTITIES.projects.writable), parent_id: parentId, name, favourite: false, pinned: false, archived: false, last_accessed_at: null }, { silent: true });
+  const base = parts.details ? pick(src, ENTITIES.projects.writable) : {};
+  await createRecord('projects', newId, { ...base, sort: src.sort, parent_id: parentId, name, favourite: false, pinned: false, archived: false, last_accessed_at: null }, { silent: true });
   const promptMap = new Map<string, string>();
-  for (const p of (await q.all(`SELECT * FROM prompts WHERE project_id=? AND deleted=0 ORDER BY sort`, srcId)).map((r: any) => fromDb<Prompt>('prompts', r)!)) {
+  if (parts.prompts) for (const p of (await q.all(`SELECT * FROM prompts WHERE project_id=? AND deleted=0 ORDER BY sort`, srcId)).map((r: any) => fromDb<Prompt>('prompts', r)!)) {
     const id = uuid(); promptMap.set(p.id, id);
     await createRecord('prompts', id, { ...pick(p, ENTITIES.prompts.writable), project_id: newId }, { silent: true, note: `Duplicated from “${src.name}”` });
   }
-  for (const c of await q.all<any>(`SELECT * FROM collections WHERE project_id=? AND deleted=0`, srcId)) {
+  if (parts.prompts) for (const c of await q.all<any>(`SELECT * FROM collections WHERE project_id=? AND deleted=0`, srcId)) {
     const cid = uuid();
     await createRecord('collections', cid, { project_id: newId, name: c.name, description: c.description, sort: c.sort }, { silent: true });
     for (const s of await q.all<any>(`SELECT * FROM collection_steps WHERE collection_id=? AND deleted=0 ORDER BY sort`, c.id)) {
@@ -29,13 +39,13 @@ async function duplicateProject(srcId: string, parentId: string | null, name: st
       if (pid) await createRecord('collection_steps', uuid(), { collection_id: cid, prompt_id: pid, sort: s.sort, instructions: s.instructions }, { silent: true });
     }
   }
-  for (const t of await q.all<any>(`SELECT * FROM tasks WHERE project_id=? AND deleted=0`, srcId)) {
+  if (parts.details) for (const t of await q.all<any>(`SELECT * FROM tasks WHERE project_id=? AND deleted=0`, srcId)) {
     await createRecord('tasks', uuid(), { project_id: newId, title: t.title, description: t.description, priority: t.priority, due_date: t.due_date, sort: t.sort, done: false }, { silent: true });
   }
-  for (const n of await q.all<any>(`SELECT * FROM notes WHERE project_id=? AND deleted=0`, srcId)) {
+  if (parts.details) for (const n of await q.all<any>(`SELECT * FROM notes WHERE project_id=? AND deleted=0`, srcId)) {
     await createRecord('notes', uuid(), { project_id: newId, title: n.title, body: n.body, pinned: !!Number(n.pinned), sort: n.sort }, { silent: true });
   }
-  if (includeFiles) {
+  if (parts.files) {
     // File records are copied; content blobs are shared (reference-counted), so no extra storage is used.
     for (const f of (await q.all(`SELECT * FROM files WHERE project_id=? AND deleted=0`, srcId)).map((r: any) => fromDb<FileRec>('files', r)!)) {
       const fid = uuid();
@@ -55,7 +65,7 @@ async function duplicateProject(srcId: string, parentId: string | null, name: st
       await reindex('files', fid);
     }
   }
-  if (!parentId) for (const sub of await q.all<any>(`SELECT id, name FROM projects WHERE parent_id=? AND deleted=0 ORDER BY sort`, srcId)) await duplicateProject(sub.id, newId, sub.name, includeFiles, map);
+  if (!parentId) for (const sub of await q.all<any>(`SELECT id, name FROM projects WHERE parent_id=? AND deleted=0 ORDER BY sort`, srcId)) await duplicateProject(sub.id, newId, sub.name, parts);
   return newId;
 }
 
@@ -76,12 +86,15 @@ const SETTINGS_VALIDATORS: { [K in keyof Settings]?: (v: unknown) => Settings[K]
 export async function projectRoutes(app: FastifyInstance) {
   app.post('/api/projects/:id/duplicate', async (req, reply) => {
     const { id } = req.params as { id: string };
-    const body = (req.body || {}) as { name?: string; includeFiles?: boolean };
+    const body = (req.body || {}) as { name?: string; includeFiles?: boolean; details?: boolean; prompts?: boolean; files?: boolean };
     const src = await getRow<Project>('projects', id);
     if (!src || src.deleted) return reply.code(404).send({ error: 'Project not found' });
     const name = (body.name || `${src.name} (copy)`).trim().slice(0, 200);
-    const newId = await q.tx(() => duplicateProject(id, src.parent_id, name, body.includeFiles !== false));
-    await logActivity(newId, 'projects', newId, 'created', `${src.parent_id ? 'Subproject' : 'Project'} duplicated from “${src.name}”`);
+    // Everything is copied unless switched off (includeFiles is the older name for files).
+    const parts: CopyParts = { details: body.details !== false, prompts: body.prompts !== false, files: (body.files ?? body.includeFiles) !== false };
+    const newId = await q.tx(() => duplicateProject(id, src.parent_id, name, parts));
+    const what = [parts.details && 'details', parts.prompts && 'prompts', parts.files && 'attachments'].filter(Boolean).join(', ') || 'name only';
+    await logActivity(newId, 'projects', newId, 'created', `${src.parent_id ? 'Subproject' : 'Project'} copied from “${src.name}” (${what})`);
     return { id: newId };
   });
 

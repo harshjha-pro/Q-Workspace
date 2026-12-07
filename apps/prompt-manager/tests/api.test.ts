@@ -277,6 +277,31 @@ test('duplicate project copies the hierarchy', async () => {
   const r = await call('POST', `/api/projects/${projectId}/duplicate`, {});
   const subs = (await q.get(`SELECT COUNT(*) n FROM projects WHERE parent_id=? AND deleted=0`, r.json.id)) as any;
   assert.equal(subs.n, 1);
+  // Choose what to copy: project details, prompts, attachments.
+  const n = async (sql: string, id: string) => Number(((await q.get(sql, id)) as any).n);
+  const PROMPTS = `SELECT COUNT(*) n FROM prompts WHERE project_id=? AND deleted=0`;
+  const FILES = `SELECT COUNT(*) n FROM files WHERE project_id=? AND deleted=0`;
+  const NOTES = `SELECT COUNT(*) n FROM notes WHERE project_id=? AND deleted=0`;
+  const srcFilesProject = ((await q.get(`SELECT project_id FROM files WHERE id=?`, fileId)) as any).project_id;
+  await push([{ entity: 'projects', op: 'update', id: srcFilesProject, data: { description: 'Source description', color: 'green' } }]);
+  await push([{ entity: 'notes', op: 'create', id: uid(), data: { project_id: srcFilesProject, title: 'N', body: 'b' } }]);
+  assert.ok((await n(PROMPTS, srcFilesProject)) > 0 && (await n(FILES, srcFilesProject)) > 0);
+  const onlyPrompts = (await call('POST', `/api/projects/${srcFilesProject}/duplicate`, { name: 'Prompts only', details: false, prompts: true, files: false })).json.id;
+  const op = (await q.get(`SELECT * FROM projects WHERE id=?`, onlyPrompts)) as any;
+  assert.equal(op.name, 'Prompts only');
+  assert.equal(op.description, '');
+  assert.equal(await n(PROMPTS, onlyPrompts), await n(PROMPTS, srcFilesProject));
+  assert.equal(await n(FILES, onlyPrompts), 0);
+  assert.equal(await n(NOTES, onlyPrompts), 0);
+  const detailsFiles = (await call('POST', `/api/projects/${srcFilesProject}/duplicate`, { details: true, prompts: false, files: true })).json.id;
+  const df = (await q.get(`SELECT * FROM projects WHERE id=?`, detailsFiles)) as any;
+  assert.equal(df.description, 'Source description');
+  assert.equal(df.color, 'green');
+  assert.equal(await n(PROMPTS, detailsFiles), 0);
+  assert.equal(await n(FILES, detailsFiles), await n(FILES, srcFilesProject));
+  assert.equal(await n(NOTES, detailsFiles), await n(NOTES, srcFilesProject));
+  const fv = (await q.get(`SELECT v.id FROM file_versions v JOIN files f ON f.id=v.file_id WHERE f.project_id=? AND v.deleted=0`, detailsFiles)) as any;
+  assert.match((await call('GET', `/api/files/versions/${fv.id}/download`)).raw.body, /./, 'copied attachment downloads');
 });
 
 test('backup: encrypted create, wrong passphrase rejected, restore verifies and restores', async () => {
