@@ -302,6 +302,20 @@ test('duplicate project copies the hierarchy', async () => {
   assert.equal(await n(NOTES, detailsFiles), await n(NOTES, srcFilesProject));
   const fv = (await q.get(`SELECT v.id FROM file_versions v JOIN files f ON f.id=v.file_id WHERE f.project_id=? AND v.deleted=0`, detailsFiles)) as any;
   assert.match((await call('GET', `/api/files/versions/${fv.id}/download`)).raw.body, /./, 'copied attachment downloads');
+  // One switch per project section (tab).
+  const cat = ((await q.get(`SELECT category FROM files WHERE id=?`, fileId)) as any).category;
+  const off = { overview: false, subprojects: false, prompts: false, collections: false, reference: false, additional: false, output: false, tasks: false, notes: false };
+  const onlyNotes = (await call('POST', `/api/projects/${srcFilesProject}/duplicate`, { ...off, notes: true })).json.id;
+  assert.equal(await n(NOTES, onlyNotes), await n(NOTES, srcFilesProject));
+  assert.equal(await n(FILES, onlyNotes), 0);
+  assert.equal(await n(PROMPTS, onlyNotes), 0);
+  const sameCat = (await call('POST', `/api/projects/${srcFilesProject}/duplicate`, { ...off, [cat]: true })).json.id;
+  assert.equal(await n(FILES, sameCat), await n(FILES, srcFilesProject));
+  const otherCats = (await call('POST', `/api/projects/${srcFilesProject}/duplicate`, { ...off, reference: cat !== 'reference', additional: cat !== 'additional', output: cat !== 'output' })).json.id;
+  assert.equal(await n(FILES, otherCats), 0, 'only the chosen file sections are copied');
+  const noSubs = (await call('POST', `/api/projects/${projectId}/duplicate`, { subprojects: false })).json.id;
+  assert.equal(await n(`SELECT COUNT(*) n FROM projects WHERE parent_id=? AND deleted=0`, noSubs), 0);
+  assert.ok((await n(PROMPTS, noSubs)) > 0);
 });
 
 test('backup: encrypted create, wrong passphrase rejected, restore verifies and restores', async () => {

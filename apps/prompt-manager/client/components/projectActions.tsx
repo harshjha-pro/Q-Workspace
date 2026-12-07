@@ -1,31 +1,46 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MoreVertical, Pencil, Copy, Archive, ArchiveRestore, Trash2, Pin, PinOff, Star, StarOff, FolderPlus, PackageOpen, Download, Type, Info, MessageSquareText, Paperclip } from 'lucide-react';
+import { MoreVertical, Pencil, Copy, Archive, ArchiveRestore, Trash2, Pin, PinOff, Star, StarOff, FolderPlus, PackageOpen, Download, Type, Paperclip, LayoutDashboard, Layers, FileText, Upload, ListOrdered, BookMarked, Bot, CheckSquare, StickyNote } from 'lucide-react';
 import { ActionMenu, Modal, confirmDialog, promptDialog, toast } from './overlay';
 import { Button, Field, IconButton, Input } from './ui';
 import { ProjectFormModal } from './domain';
 import { store } from '../lib/store';
 import { api, downloadUrl } from '../lib/api';
-import { subprojectsOf, projectCounts } from '../lib/data';
-import type { Project } from '../../shared/schema';
+import { subprojectsOf, projectCounts, promptsOf, collectionsOf, filesOf, tasksOf, notesOf } from '../lib/data';
+import type { Project, FileCategory } from '../../shared/schema';
 
-type CopyPart = 'details' | 'prompts' | 'files';
+type CopyPart = 'overview' | 'subprojects' | 'prompts' | 'collections' | 'reference' | 'additional' | 'output' | 'tasks' | 'notes';
+const ALL_ON: Record<CopyPart, boolean> = { overview: true, subprojects: true, prompts: true, collections: true, reference: true, additional: true, output: true, tasks: true, notes: true };
 
-/** "Create a copy": pick what to carry over — project details, prompts, attachments (each yes / no). */
+/** "Create a copy": one yes / no per project section (the project's tabs), in tab order. */
 export function CopyProjectModal({ project: p, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
   const nav = useNavigate();
   const [name, setName] = useState('');
-  const [parts, setParts] = useState<Record<CopyPart, boolean>>({ details: true, prompts: true, files: true });
+  const [parts, setParts] = useState<Record<CopyPart, boolean>>(ALL_ON);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setName(`${p.name} (copy)`); setParts({ details: true, prompts: true, files: true }); } }, [open, p.name]);
-  const c = projectCounts(p.id);
+  useEffect(() => { if (open) { setName(`${p.name} (copy)`); setParts(ALL_ON); } }, [open, p.name]);
+  const isTop = !p.parent_id;
+  const kind = isTop ? 'project' : 'subproject';
+  const subs = isTop ? subprojectsOf(p.id).length : 0;
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const options: { key: CopyPart; icon: ReactNode; title: string; hint: string }[] = [
-    { key: 'details', icon: <Info />, title: 'Project details', hint: `Description, icon / picture, colour, status, tags, saved inputs, ${plural(c.notes, 'note')} and ${plural(c.tasks, 'task')}` },
-    { key: 'prompts', icon: <MessageSquareText />, title: 'Prompts', hint: `${plural(c.prompts, 'prompt')} with fresh version history, plus ${plural(c.collections, 'collection')}` },
-    { key: 'files', icon: <Paperclip />, title: 'Attachments', hint: `${plural(c.files, 'file')} with all versions — storage is shared with the original, so no extra space is used` },
+  const files = (c: FileCategory) => plural(filesOf(p.id, c).length, 'file') + ' with all versions';
+  type Opt = { key: CopyPart | null; label: string; icon: ReactNode; hint: string; disabled?: string };
+  const options: Opt[] = [
+    { key: 'overview', label: 'Overview', icon: <LayoutDashboard />, hint: 'Description, icon / picture, colour, status, tags and saved input values' },
+    ...(isTop ? [{ key: 'subprojects' as const, label: 'Subprojects', icon: <Layers />, hint: subs ? `${plural(subs, 'subproject')}, each copied with the sections you pick here` : 'No subprojects yet' }] : []),
+    { key: 'prompts', label: 'Prompts', icon: <FileText />, hint: `${plural(promptsOf(p.id).length, 'prompt')}, with a fresh version history` },
+    { key: null, label: 'Bulk Import', icon: <Upload />, hint: 'The import tool. It stores nothing of its own: prompts you imported are copied with Prompts.' },
+    { key: 'collections', label: 'Collections', icon: <ListOrdered />, hint: plural(collectionsOf(p.id).length, 'collection'), disabled: parts.prompts ? undefined : 'Needs Prompts — collections are built from them' },
+    { key: 'reference', label: 'Reference Files', icon: <BookMarked />, hint: files('reference') },
+    { key: 'additional', label: 'Additional Files', icon: <Paperclip />, hint: files('additional') },
+    { key: 'output', label: 'AI Outputs', icon: <Bot />, hint: files('output') },
+    { key: 'tasks', label: 'Tasks', icon: <CheckSquare />, hint: `${plural(tasksOf(p.id).length, 'task')} (copied as not done)` },
+    { key: 'notes', label: 'Notes', icon: <StickyNote />, hint: plural(notesOf(p.id).length, 'note') },
   ];
-  const kind = p.parent_id ? 'subproject' : 'project';
+  const keys = options.map((o) => o.key).filter((k): k is CopyPart => !!k);
+  const isOn = (k: CopyPart) => parts[k] && !(k === 'collections' && !parts.prompts);
+  const chosen = keys.filter(isOn).length;
+  const setAll = (v: boolean) => setParts(Object.fromEntries(Object.keys(ALL_ON).map((k) => [k, v])) as Record<CopyPart, boolean>);
   const submit = async () => {
     const n = name.trim();
     if (!n) { toast.error('Give the copy a name'); return; }
@@ -44,18 +59,32 @@ export function CopyProjectModal({ project: p, open, onClose }: { project: Proje
       footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" icon={<Copy />} loading={busy} onClick={submit}>Create copy</Button></>}>
       <form className="col gap-16" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <Field label="Name of the copy" required><Input autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></Field>
-        <div className="col gap-8" role="group" aria-label="What to copy">
-          <div className="strong">What do you want to copy?</div>
-          {options.map((o) => (
-            <label key={o.key} className={`copy-opt${parts[o.key] ? ' on' : ''}`}>
-              <input type="checkbox" checked={parts[o.key]} onChange={(e) => setParts({ ...parts, [o.key]: e.target.checked })} />
-              <span className="icon-tile sm">{o.icon}</span>
-              <span className="col gap-4 grow"><span className="strong">{o.title}</span><span className="small muted">{o.hint}</span></span>
-              <span className={`copy-yn${parts[o.key] ? ' yes' : ''}`}>{parts[o.key] ? 'Yes' : 'No'}</span>
-            </label>
-          ))}
-          {c.subprojects > 0 && <div className="hint">The {plural(c.subprojects, 'subproject')} are copied too, with the same choices.</div>}
-          {!parts.details && !parts.prompts && !parts.files && <div className="hint">Nothing selected — you will get an empty {kind} with just the name.</div>}
+        <div className="col gap-8" role="group" aria-label="Sections to copy">
+          <div className="row between gap-8 row-wrap">
+            <div><div className="strong">What do you want to copy?</div><div className="small muted">{chosen} of {keys.length} sections selected</div></div>
+            <div className="row gap-4"><Button size="sm" variant="ghost" onClick={() => setAll(true)}>Select all</Button><Button size="sm" variant="ghost" onClick={() => setAll(false)}>Clear all</Button></div>
+          </div>
+          {options.map((o) => {
+            if (!o.key) return (
+              <div key={o.label} className="copy-opt info">
+                <span className="copy-box" aria-hidden />
+                <span className="icon-tile sm">{o.icon}</span>
+                <span className="col grow"><span className="strong">{o.label}</span><span className="small muted">{o.hint}</span></span>
+                <span className={`copy-yn${parts.prompts ? ' yes' : ''}`}>{parts.prompts ? 'With prompts' : 'No'}</span>
+              </div>
+            );
+            const k = o.key; const on = isOn(k);
+            return (
+              <label key={k} className={`copy-opt${on ? ' on' : ''}${o.disabled ? ' disabled' : ''}`}>
+                <input type="checkbox" checked={on} disabled={!!o.disabled} onChange={(e) => setParts({ ...parts, [k]: e.target.checked })} />
+                <span className="icon-tile sm">{o.icon}</span>
+                <span className="col grow"><span className="strong">{o.label}</span><span className="small muted">{o.disabled ?? o.hint}</span></span>
+                <span className={`copy-yn${on ? ' yes' : ''}`}>{on ? 'Yes' : 'No'}</span>
+              </label>
+            );
+          })}
+          {chosen === 0 && <div className="hint">Nothing selected — you will get an empty {kind} with just the name.</div>}
+          <div className="hint">Activity history is not copied; the copy starts its own.</div>
         </div>
       </form>
     </Modal>

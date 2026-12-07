@@ -11,27 +11,47 @@ import { config, s3Configured } from './config';
 
 const pick = (o: any, keys: string[]) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 
-/** What a project copy carries over. Subprojects are always copied, with the same choices. */
+/** What a project copy carries over — one switch per project section (tab). */
 export interface CopyParts {
-  /** Description, icon / picture, colour, status, tags, saved input values, notes and tasks. */
-  details: boolean;
-  /** Prompts (fresh version history) and the collections built from them. */
+  /** Overview: description, icon / picture, colour, status, tags, saved input values. */
+  overview: boolean;
+  /** Subprojects (top-level projects only); each is copied with the same choices. */
+  subprojects: boolean;
+  /** Prompts, with a fresh version history. */
   prompts: boolean;
-  /** Attachments with all their versions (storage is shared with the original). */
-  files: boolean;
+  /** Collections (workflows). Their steps point at prompts, so this needs prompts too. */
+  collections: boolean;
+  /** Files per category, with all versions (storage is shared with the original). */
+  reference: boolean;
+  additional: boolean;
+  output: boolean;
+  tasks: boolean;
+  notes: boolean;
+}
+const PART_KEYS: (keyof CopyParts)[] = ['overview', 'subprojects', 'prompts', 'collections', 'reference', 'additional', 'output', 'tasks', 'notes'];
+
+/** Reads the request body; anything not switched off is copied. Accepts the older details / files / includeFiles flags. */
+export function copyPartsFrom(body: Record<string, unknown>): CopyParts {
+  const on = (k: string, fallback?: unknown) => (body[k] ?? fallback) !== false;
+  const files = body.files ?? body.includeFiles;
+  return {
+    overview: on('overview', body.details), subprojects: on('subprojects'), prompts: on('prompts'), collections: on('collections'),
+    reference: on('reference', files), additional: on('additional', files), output: on('output', files),
+    tasks: on('tasks', body.details), notes: on('notes', body.details),
+  };
 }
 
 async function duplicateProject(srcId: string, parentId: string | null, name: string, parts: CopyParts): Promise<string> {
   const src = (await getRow<Project>('projects', srcId))!;
   const newId = uuid();
-  const base = parts.details ? pick(src, ENTITIES.projects.writable) : {};
+  const base = parts.overview ? pick(src, ENTITIES.projects.writable) : {};
   await createRecord('projects', newId, { ...base, sort: src.sort, parent_id: parentId, name, favourite: false, pinned: false, archived: false, last_accessed_at: null }, { silent: true });
   const promptMap = new Map<string, string>();
   if (parts.prompts) for (const p of (await q.all(`SELECT * FROM prompts WHERE project_id=? AND deleted=0 ORDER BY sort`, srcId)).map((r: any) => fromDb<Prompt>('prompts', r)!)) {
     const id = uuid(); promptMap.set(p.id, id);
     await createRecord('prompts', id, { ...pick(p, ENTITIES.prompts.writable), project_id: newId }, { silent: true, note: `Duplicated from “${src.name}”` });
   }
-  if (parts.prompts) for (const c of await q.all<any>(`SELECT * FROM collections WHERE project_id=? AND deleted=0`, srcId)) {
+  if (parts.prompts && parts.collections) for (const c of await q.all<any>(`SELECT * FROM collections WHERE project_id=? AND deleted=0`, srcId)) {
     const cid = uuid();
     await createRecord('collections', cid, { project_id: newId, name: c.name, description: c.description, sort: c.sort }, { silent: true });
     for (const s of await q.all<any>(`SELECT * FROM collection_steps WHERE collection_id=? AND deleted=0 ORDER BY sort`, c.id)) {
@@ -39,15 +59,16 @@ async function duplicateProject(srcId: string, parentId: string | null, name: st
       if (pid) await createRecord('collection_steps', uuid(), { collection_id: cid, prompt_id: pid, sort: s.sort, instructions: s.instructions }, { silent: true });
     }
   }
-  if (parts.details) for (const t of await q.all<any>(`SELECT * FROM tasks WHERE project_id=? AND deleted=0`, srcId)) {
+  if (parts.tasks) for (const t of await q.all<any>(`SELECT * FROM tasks WHERE project_id=? AND deleted=0`, srcId)) {
     await createRecord('tasks', uuid(), { project_id: newId, title: t.title, description: t.description, priority: t.priority, due_date: t.due_date, sort: t.sort, done: false }, { silent: true });
   }
-  if (parts.details) for (const n of await q.all<any>(`SELECT * FROM notes WHERE project_id=? AND deleted=0`, srcId)) {
+  if (parts.notes) for (const n of await q.all<any>(`SELECT * FROM notes WHERE project_id=? AND deleted=0`, srcId)) {
     await createRecord('notes', uuid(), { project_id: newId, title: n.title, body: n.body, pinned: !!Number(n.pinned), sort: n.sort }, { silent: true });
   }
-  if (parts.files) {
+  const cats = (['reference', 'additional', 'output'] as const).filter((c) => parts[c]);
+  if (cats.length) {
     // File records are copied; content blobs are shared (reference-counted), so no extra storage is used.
-    for (const f of (await q.all(`SELECT * FROM files WHERE project_id=? AND deleted=0`, srcId)).map((r: any) => fromDb<FileRec>('files', r)!)) {
+    for (const f of (await q.all(`SELECT * FROM files WHERE project_id=? AND deleted=0 AND category IN (${cats.map(() => '?').join(',')})`, srcId, ...cats)).map((r: any) => fromDb<FileRec>('files', r)!)) {
       const fid = uuid();
       const versions = (await q.all(`SELECT * FROM file_versions WHERE file_id=? AND deleted=0 ORDER BY major, minor`, f.id)).map((r: any) => fromDb<FileVersion>('file_versions', r)!);
       await insertRow('files', { ...f, id: fid, project_id: newId, prompt_ids: f.prompt_ids.map((x) => promptMap.get(x)).filter(Boolean), latest_version_id: null });
@@ -65,7 +86,7 @@ async function duplicateProject(srcId: string, parentId: string | null, name: st
       await reindex('files', fid);
     }
   }
-  if (!parentId) for (const sub of await q.all<any>(`SELECT id, name FROM projects WHERE parent_id=? AND deleted=0 ORDER BY sort`, srcId)) await duplicateProject(sub.id, newId, sub.name, parts);
+  if (!parentId && parts.subprojects) for (const sub of await q.all<any>(`SELECT id, name FROM projects WHERE parent_id=? AND deleted=0 ORDER BY sort`, srcId)) await duplicateProject(sub.id, newId, sub.name, parts);
   return newId;
 }
 
@@ -86,14 +107,13 @@ const SETTINGS_VALIDATORS: { [K in keyof Settings]?: (v: unknown) => Settings[K]
 export async function projectRoutes(app: FastifyInstance) {
   app.post('/api/projects/:id/duplicate', async (req, reply) => {
     const { id } = req.params as { id: string };
-    const body = (req.body || {}) as { name?: string; includeFiles?: boolean; details?: boolean; prompts?: boolean; files?: boolean };
+    const body = (req.body || {}) as Record<string, unknown> & { name?: string };
     const src = await getRow<Project>('projects', id);
     if (!src || src.deleted) return reply.code(404).send({ error: 'Project not found' });
     const name = (body.name || `${src.name} (copy)`).trim().slice(0, 200);
-    // Everything is copied unless switched off (includeFiles is the older name for files).
-    const parts: CopyParts = { details: body.details !== false, prompts: body.prompts !== false, files: (body.files ?? body.includeFiles) !== false };
+    const parts = copyPartsFrom(body);
     const newId = await q.tx(() => duplicateProject(id, src.parent_id, name, parts));
-    const what = [parts.details && 'details', parts.prompts && 'prompts', parts.files && 'attachments'].filter(Boolean).join(', ') || 'name only';
+    const what = PART_KEYS.filter((k) => parts[k] && (k !== 'subprojects' || !src.parent_id) && (k !== 'collections' || parts.prompts)).join(', ') || 'name only';
     await logActivity(newId, 'projects', newId, 'created', `${src.parent_id ? 'Subproject' : 'Project'} copied from “${src.name}” (${what})`);
     return { id: newId };
   });

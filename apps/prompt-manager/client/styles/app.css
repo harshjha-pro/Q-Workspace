@@ -572,3 +572,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .copy-opt .grow { flex: 1; min-width: 0; }
 .copy-yn { flex: none; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted, #666); }
 .copy-yn.yes { background: var(--accent); border-color: var(--accent); color: #000; }
+.copy-opt { padding: 9px 12px; }
+.copy-opt.disabled { cursor: not-allowed; opacity: .6; }
+.copy-opt.info { cursor: default; border-style: dashed; background: transparent; }
+.copy-box { width: 18px; height: 18px; flex: none; }
