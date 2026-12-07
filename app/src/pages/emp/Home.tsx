@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
-import { Clock, FolderOpen, CheckCircle2, Trophy, Plus, CalendarDays, CalendarRange, BarChart3, ChevronRight, ListChecks, Hourglass, Plane, AlertCircle } from 'lucide-react'
+import { Clock, FolderOpen, CheckCircle2, Trophy, Plus, ChevronRight, FileEdit, LifeBuoy, ListChecks, Hourglass, Plane, AlertCircle } from 'lucide-react'
 import { Button, Card, Info, Stat, useStore } from '../../ui/kit'
+import { WeekPanel } from './WeekView'
 import { currentUser } from '../../lib/actions'
 import { addDays, DOW_LONG, dow, fmtDate, today, weekStart } from '../../lib/dates'
 import { assignedProjects, entriesOf, entriesOn, fmtH, greeting, isWeekLocked, missingDays, sumH } from '../../lib/logic'
@@ -25,12 +26,9 @@ export default function EmpHome() {
 
   const links = [
     { label: "Today's Work", icon: <ListChecks size={18} />, to: `/day/${t}` },
-    { label: 'This Week', icon: <CalendarRange size={18} />, to: '/week' },
-    { label: 'My Projects', icon: <FolderOpen size={18} />, to: '/projects' },
-    { label: 'Calendar', icon: <CalendarDays size={18} />, to: '/calendar' },
-    { label: 'Analytics', icon: <BarChart3 size={18} />, to: '/analytics' },
-    { label: 'Achievements', icon: <Trophy size={18} />, to: '/achievements' },
+    { label: 'Request a Correction', icon: <FileEdit size={18} />, to: '/correction' },
     { label: 'Apply for Leave', icon: <Plane size={18} />, to: '/leave/apply' },
+    { label: 'Raise a Helpdesk Ticket', icon: <LifeBuoy size={18} />, to: '/helpdesk/new' },
   ]
 
   return (
@@ -77,7 +75,9 @@ export default function EmpHome() {
         </div>
       )}
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-6"><WeekPanel /></div>
+
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
         <Card title="Quick Access" pad>
           <div className="-my-1">
             {links.map((l) => (

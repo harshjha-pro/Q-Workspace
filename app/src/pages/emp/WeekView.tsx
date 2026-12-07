@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Plus, Copy, Lock, Info as InfoIcon, Check } from 'lucide-react'
-import { Button, Card, Field, Info, Modal, Page, Select, Toggle, cx, run, toast, useStore } from '../../ui/kit'
+import { Button, Card, Field, Info, Modal, Select, Toggle, cx, run, toast, useStore } from '../../ui/kit'
 import { currentUser, deleteOwnEntry, saveOwnEntry } from '../../lib/actions'
 import { addDays, daysBetween, DOW_SHORT, fmtDate, fmtDay, today, weekDays, weekStart } from '../../lib/dates'
 import { assignedProjects, entriesOf, fmtH, isWeekLocked, lockAt, settings, sumH, templateStages } from '../../lib/logic'
@@ -12,7 +12,8 @@ const keyOf = (r: RowKey) => `${r.sel}|${r.stage}`
 const entryKey = (e: WorkEntry) => keyOf({ sel: e.project_id ? `p:${e.project_id}` : `c:${e.category}`, stage: e.stage ?? '' })
 const OPTIONS = Array.from({ length: 33 }, (_, i) => i / 4)
 
-export default function WeekView() {
+/** The full Work (week grid) feature set — embedded on Home. */
+export function WeekPanel() {
   const store = useStore()
   const u = currentUser()!
   const nav = useNavigate()
@@ -23,6 +24,8 @@ export default function WeekView() {
   const [addOpen, setAddOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(sp.get('copy') === '1')
   useEffect(() => setExtra([]), [ws])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sp.get('w') || sp.get('copy')) document.getElementById('week')?.scrollIntoView({ block: 'start' }) }, [])
 
   const days = weekDays(ws, weekend)
   const locked = isWeekLocked(ws)
@@ -53,8 +56,29 @@ export default function WeekView() {
 
   const total = sumH(entries.filter((e) => days.includes(e.date)))
 
+  const cell = (r: RowKey, d: string) => {
+    const es = entries.filter((e) => e.date === d && entryKey(e) === keyOf(r))
+    const v = sumH(es)
+    const cellLocked = locked || d < u.join_date
+    const pending = es.some((e) => store.isPending('entries', e.id))
+    return cellLocked || es.length > 1 ? (
+      <button onClick={() => nav(`/day/${d}`)} className={cx('h-9 w-full min-w-11 rounded-lg text-[13px] font-semibold', v ? 'bg-brand-50 text-navy' : 'text-[#b5bccd]')} title={cellLocked ? 'Locked — tap to request correction' : 'Several entries — edit in Day Detail'}>
+        {v ? fmtH(v) : '–'}
+      </button>
+    ) : (
+      <select aria-label={`${label(r)} ${d}`} value={v} onChange={(e) => setCell(r, d, Number(e.target.value))}
+        className={cx('h-9 w-full min-w-11 cursor-pointer appearance-none rounded-lg border text-center text-[13px] font-semibold outline-none focus:ring-2 focus:ring-brand/20', v ? 'border-brand-100 bg-brand-50 text-navy' : 'border-dashed border-line bg-white text-[#b5bccd]', pending && 'ring-1 ring-orange-300')}>
+        {OPTIONS.map((o) => <option key={o} value={o}>{o ? `${o}h` : '–'}</option>)}
+      </select>
+    )
+  }
+
   return (
-    <Page title="Week View" subtitle="Project × Stage grid — changes save automatically" actions={<Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => nav('/add')}>Add Work</Button>}>
+    <section id="week">
+      <div className="mb-2 flex items-end justify-between">
+        <div><h2 className="text-[17px] font-bold">This Week</h2><p className="text-[12px] text-muted">Project × Stage grid — changes save automatically</p></div>
+        {ws !== weekStart(t) && <button className="text-xs font-semibold text-brand" onClick={() => setSp({})}>Current week</button>}
+      </div>
       <Card className="mb-3" pad={false}>
         <div className="flex items-center justify-between px-3 py-2.5">
           <button onClick={() => go(-1)} className="rounded-lg p-2 hover:bg-bg" aria-label="Previous week"><ChevronLeft size={18} /></button>
@@ -70,7 +94,34 @@ export default function WeekView() {
         <div className="mb-3"><Info tone="amber" icon={<Lock size={15} className="mt-0.5 shrink-0" />}>This week is locked. Tap a day to request a correction.</Info></div>
       )}
 
-      <Card pad={false} className="overflow-hidden">
+      {/* phones: days stacked vertically */}
+      <div className="space-y-2 md:hidden">
+        {days.map((d) => {
+          const dayTotal = sumH(entries.filter((e) => e.date === d))
+          return (
+            <Card key={d} pad={false} className={cx(d > t && 'opacity-60', d === t && 'border-brand/40')}>
+              <button onClick={() => nav(`/day/${d}`)} className="flex w-full items-center justify-between px-4 py-2.5 text-left">
+                <span className={cx('text-sm font-bold', d === t && 'text-brand')}>{fmtDay(d)}{d === t && <span className="ml-1.5 rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-white">Today</span>}</span>
+                <span className="flex items-center gap-1 text-sm font-bold">{fmtH(dayTotal)}<ChevronRight size={15} className="text-muted" /></span>
+              </button>
+              {rows.length > 0 && (
+                <div className="border-t border-line px-4 py-1">
+                  {rows.map((r) => (
+                    <div key={keyOf(r)} className="flex items-center gap-3 py-1.5">
+                      <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-semibold">{label(r)}</div><div className="text-[11px] text-muted">{r.stage || 'Internal'}</div></div>
+                      <div className="w-20 shrink-0">{cell(r, d)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )
+        })}
+        {rows.length === 0 && <p className="py-2 text-center text-sm text-muted">No work logged this week yet. Add a project row to start.</p>}
+      </div>
+
+      {/* tablets / desktop: project × day table */}
+      <Card pad={false} className="hidden overflow-hidden md:block">
         <div className="scroll-thin overflow-x-auto">
           <table className="w-full min-w-[520px] border-collapse text-sm">
             <thead>
@@ -96,26 +147,7 @@ export default function WeekView() {
                       <div className="max-w-[118px] truncate text-[13px] font-semibold">{label(r)}</div>
                       <div className="text-[11px] text-muted">{r.stage || 'Internal'}</div>
                     </td>
-                    {days.map((d) => {
-                      const es = rowEntries.filter((e) => e.date === d)
-                      const v = sumH(es)
-                      const cellLocked = locked || d < u.join_date
-                      const pending = es.some((e) => store.isPending('entries', e.id))
-                      return (
-                        <td key={d} className={cx('px-0.5 py-1.5 text-center', d > t && 'opacity-55')}>
-                          {cellLocked || es.length > 1 ? (
-                            <button onClick={() => nav(`/day/${d}`)} className={cx('h-9 w-full min-w-11 rounded-lg text-[13px] font-semibold', v ? 'bg-brand-50 text-navy' : 'text-[#b5bccd]')} title={cellLocked ? 'Locked — tap to request correction' : 'Several entries — edit in Day Detail'}>
-                              {v ? fmtH(v) : '–'}
-                            </button>
-                          ) : (
-                            <select aria-label={`${label(r)} ${d}`} value={v} onChange={(e) => setCell(r, d, Number(e.target.value))}
-                              className={cx('h-9 w-full min-w-11 cursor-pointer appearance-none rounded-lg border text-center text-[13px] font-semibold outline-none focus:ring-2 focus:ring-brand/20', v ? 'border-brand-100 bg-brand-50 text-navy' : 'border-dashed border-line bg-white text-[#b5bccd]', pending && 'ring-1 ring-orange-300')}>
-                              {OPTIONS.map((o) => <option key={o} value={o}>{o ? `${o}h` : '–'}</option>)}
-                            </select>
-                          )}
-                        </td>
-                      )
-                    })}
+                    {days.map((d) => <td key={d} className={cx('px-0.5 py-1.5 text-center', d > t && 'opacity-55')}>{cell(r, d)}</td>)}
                     <td className="px-2 text-right text-[13px] font-bold">{fmtH(sumH(rowEntries))}</td>
                   </tr>
                 )
@@ -151,8 +183,14 @@ export default function WeekView() {
 
       <AddRowModal open={addOpen} onClose={() => setAddOpen(false)} onAdd={(r) => { setExtra((x) => [...x, r]); setAddOpen(false) }} />
       <CopyWeekModal open={copyOpen} onClose={() => { setCopyOpen(false); if (sp.get('copy')) setSp({ w: ws }) }} target={ws} />
-    </Page>
+    </section>
   )
+}
+
+/** Old /week links land on Home, keeping ?w= and ?copy=. */
+export default function WeekView() {
+  const loc = useLocation()
+  return <Navigate to={{ pathname: '/', search: loc.search, hash: '' }} replace />
 }
 
 function AddRowModal({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (r: RowKey) => void }) {

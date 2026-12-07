@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Home, Briefcase, CalendarDays, BarChart3, Trophy, LifeBuoy, MoreHorizontal, Bell, LayoutDashboard, Users, FolderKanban,
+  Home, CalendarDays, BarChart3, Trophy, LifeBuoy, MoreHorizontal, Bell, LayoutDashboard, Users, FolderKanban,
   Link2, Clock, Plane, GanttChart, Settings, Plus, CloudOff, Cloud, RefreshCw, LogOut, User,
 } from 'lucide-react'
 import { Avatar, cx, useStore } from './kit'
@@ -25,15 +25,38 @@ export function Logo({ dark = false, small = false }: { dark?: boolean; small?: 
 type NavItem = { to: string; label: string; icon: ReactNode; end?: boolean; match?: string[] }
 
 const EMP_NAV: NavItem[] = [
-  { to: '/', label: 'Home', icon: <Home size={20} />, end: true },
-  { to: '/week', label: 'Work', icon: <Briefcase size={20} />, match: ['/week', '/add', '/day', '/correction'] },
-  { to: '/projects', label: 'Projects', icon: <FolderKanban size={20} /> },
-  { to: '/calendar', label: 'Calendar', icon: <CalendarDays size={20} /> },
-  { to: '/analytics', label: 'Analytics', icon: <BarChart3 size={20} /> },
+  { to: '/', label: 'Home', icon: <Home size={20} />, end: true, match: ['/week', '/add', '/day', '/correction'] },
+  { to: '/projects', label: 'Projects', icon: <FolderKanban size={20} />, match: ['/projects', '/helpdesk', '/faq'] },
+  { to: '/calendar', label: 'Calendar', icon: <CalendarDays size={20} />, match: ['/calendar', '/analytics'] },
   { to: '/achievements', label: 'Awards', icon: <Trophy size={20} /> },
-  { to: '/helpdesk', label: 'Helpdesk', icon: <LifeBuoy size={20} />, match: ['/helpdesk', '/faq'] },
   { to: '/more', label: 'More', icon: <MoreHorizontal size={20} />, match: ['/more', '/leave', '/export', '/profile', '/notifications'] },
 ]
+/** Screens that share one bottom tab: a pill switcher is shown on their top-level pages. */
+const EMP_GROUPS: { to: string; label: string; icon: ReactNode; paths: string[] }[][] = [
+  [{ to: '/projects', label: 'Projects', icon: <FolderKanban size={15} />, paths: ['/projects'] }, { to: '/helpdesk', label: 'Helpdesk', icon: <LifeBuoy size={15} />, paths: ['/helpdesk', '/faq'] }],
+  [{ to: '/calendar', label: 'Calendar', icon: <CalendarDays size={15} />, paths: ['/calendar'] }, { to: '/analytics', label: 'Analytics', icon: <BarChart3 size={15} />, paths: ['/analytics'] }],
+]
+
+function GroupTabs({ path }: { path: string }) {
+  const nav = useNavigate()
+  const group = EMP_GROUPS.find((g) => g.some((t) => t.paths.includes(path)))
+  if (!group) return null
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 pt-3 md:px-6">
+      <div className="flex rounded-2xl bg-[#e8ecf5] p-1">
+        {group.map((t) => {
+          const on = t.paths.includes(path)
+          return (
+            <button key={t.to} onClick={() => nav(t.to)} className={cx('flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-semibold transition', on ? 'bg-white text-navy shadow-sm' : 'text-muted')}>
+              {t.icon}{t.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 const ADMIN_NAV: NavItem[] = [
   { to: '/admin', label: 'Home', icon: <LayoutDashboard size={20} />, end: true },
   { to: '/admin/employees', label: 'People', icon: <Users size={20} />, match: ['/admin/employees', '/admin/calendar'] },
@@ -71,14 +94,14 @@ export default function Layout({ admin }: { admin?: boolean }) {
 
   const isActive = (it: NavItem) => {
     const p = loc.pathname
-    if (it.end) return p === it.to
-    return (it.match ?? [it.to]).some((m) => p === m || p.startsWith(m + '/'))
+    if (it.end && p === it.to) return true
+    return (it.match ?? (it.end ? [] : [it.to])).some((m) => p === m || p.startsWith(m + '/'))
   }
 
   return (
     <div className="flex h-full">
       {/* side rail */}
-      <aside className="safe-t flex w-[68px] shrink-0 flex-col bg-navy md:w-[208px]">
+      <aside className={cx('safe-t w-[68px] shrink-0 flex-col bg-navy md:flex md:w-[208px]', admin ? 'flex' : 'hidden')}>
         <div className="flex h-14 items-center justify-center md:justify-start md:px-4">
           <span className="md:hidden"><Logo small /></span>
           <span className="hidden md:block"><Logo dark /></span>
@@ -108,6 +131,7 @@ export default function Layout({ admin }: { admin?: boolean }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="safe-t sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
           <div className="flex h-14 items-center gap-2 px-4 md:px-6">
+            {!admin && <img src="./icon.svg" alt="" className="h-7 w-7 md:hidden" />}
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-bold text-ink md:hidden">Digifluence <span className="font-normal text-muted">Work Tracker</span></div>
               <div className="hidden text-[13px] text-muted md:block">{admin ? 'Admin workspace' : 'Employee workspace'}</div>
@@ -135,12 +159,29 @@ export default function Layout({ admin }: { admin?: boolean }) {
             </div>
           </div>
         </header>
-        <main className="scroll-thin flex-1 overflow-y-auto" id="main">
+        <main className={'scroll-thin flex-1 overflow-y-auto'} id="main">
+          {!admin && <GroupTabs path={loc.pathname} />}
           <Outlet />
         </main>
+        {!admin && (
+          <nav className="safe-b z-30 shrink-0 border-t border-line bg-white md:hidden" aria-label="Main">
+            <div className="flex">
+              {items.map((it) => {
+                const on = isActive(it)
+                return (
+                  <NavLink key={it.to} to={it.to} end={it.end} className={cx('relative flex flex-1 flex-col items-center gap-0.5 pb-2 pt-2.5 text-[10.5px] font-semibold', on ? 'text-brand' : 'text-muted')}>
+                    {on && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-brand" />}
+                    {it.icon}
+                    <span>{it.label}</span>
+                  </NavLink>
+                )
+              })}
+            </div>
+          </nav>
+        )}
         {!admin && !loc.pathname.startsWith('/add') && (
           <button onClick={() => nav('/add')} aria-label="Add Work"
-            className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-white shadow-[0_8px_24px_rgba(20,35,94,.45)] active:scale-95 md:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+            className="fixed bottom-[84px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-white shadow-[0_8px_24px_rgba(20,35,94,.45)] active:scale-95 md:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
             <Plus size={26} />
           </button>
         )}

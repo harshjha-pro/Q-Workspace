@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { Plane, History, Download, User, HelpCircle, Bell, ChevronRight, LogOut, CalendarRange, LifeBuoy } from 'lucide-react'
+import { Plane, History, Download, User, HelpCircle, Bell, ChevronRight, LogOut, FileEdit } from 'lucide-react'
 import { Card, Page } from '../../ui/kit'
 import { logout } from '../../lib/actions'
 
@@ -8,9 +8,8 @@ export default function More() {
   const items = [
     { icon: <Plane size={18} />, label: 'Apply for Leave', to: '/leave/apply' },
     { icon: <History size={18} />, label: 'Leave History', to: '/leave/history' },
-    { icon: <CalendarRange size={18} />, label: 'Week View', to: '/week' },
+    { icon: <FileEdit size={18} />, label: 'Correction Request', to: '/correction' },
     { icon: <Download size={18} />, label: 'Data Export', to: '/export' },
-    { icon: <LifeBuoy size={18} />, label: 'Helpdesk', to: '/helpdesk' },
     { icon: <HelpCircle size={18} />, label: 'FAQs', to: '/faq' },
     { icon: <Bell size={18} />, label: 'Notifications', to: '/notifications' },
     { icon: <User size={18} />, label: 'Profile & Settings', to: '/profile' },
