@@ -12,6 +12,7 @@ import { authPlugin, purgeExpiredSessions, userCount } from './auth';
 import { syncRoutes, purgeExpiredTrash } from './sync';
 import { fileRoutes, resumeExtraction, purgeStaleParts } from './files';
 import { importRoutes } from './import';
+import { inputRoutes } from './inputs';
 import { projectRoutes } from './projects';
 import { backupRoutes, runScheduledBackup } from './backup';
 import { searchRoutes, rebuildIndex, indexIsEmpty } from './search';
@@ -95,6 +96,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     await syncRoutes(api);
     await fileRoutes(api);
     await importRoutes(api);
+    await inputRoutes(api);
     await projectRoutes(api);
     await backupRoutes(api);
     await searchRoutes(api);

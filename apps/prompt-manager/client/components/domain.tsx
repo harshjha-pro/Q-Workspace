@@ -2,15 +2,16 @@ import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { diffWords, diffLines } from 'diff';
 import {
   Folder, Briefcase, BarChart3, Rocket, Lightbulb, Target, BookOpen, Megaphone, DollarSign, Users, FlaskConical, Globe, Layers, Sparkles,
-  FileText, FileSpreadsheet, Presentation, Image as ImageIcon, FileType2, FileCode2, X, Plus, Check, Upload, Trash2,
+  FileText, FileSpreadsheet, Presentation, Image as ImageIcon, FileType2, FileCode2, X, Plus, Check, Upload, Trash2, ListChecks, ListPlus,
 } from 'lucide-react';
 import { Button, Field, Input, Textarea, Select, Segmented, Switch, Chip } from './ui';
 import { Modal, toast } from './overlay';
 import { cx } from '../lib/util';
-import { allTags, registerTags, topProjects, subprojectsOf } from '../lib/data';
-import { store } from '../lib/store';
+import { allTags, registerTags, topProjects, subprojectsOf, inputListFor, inputLists } from '../lib/data';
+import { store, useStoreVersion } from '../lib/store';
+import { InputChoice, InputListModal } from './inputLists';
 import { humanizeVariable } from '../../shared/variables';
-import type { Project, Status, VariableMeta } from '../../shared/schema';
+import type { Project, Status, VariableMeta, InputList } from '../../shared/schema';
 
 export const PROJECT_ICONS: Record<string, (p: { className?: string }) => ReactNode> = {
   folder: (p) => <Folder {...p} />, briefcase: (p) => <Briefcase {...p} />, chart: (p) => <BarChart3 {...p} />, rocket: (p) => <Rocket {...p} />,
@@ -100,15 +101,20 @@ export function PromptText({ content, values, className }: { content: string; va
 
 export function VariableForm({ meta, values, onChange, compact }: { meta: VariableMeta[]; values: Record<string, string>; onChange: (v: Record<string, string>) => void; compact?: boolean }) {
   const uid = useId();
+  useStoreVersion(); // drop-downs follow Input Library edits
   if (!meta.length) return <p className="small muted">This prompt has no inputs. Edit it to add inputs such as “Company name”, or type <span className="var-chip">{'{Company name}'}</span> in the text.</p>;
   return (
     <div className={cx('grid', !compact && 'grid-2')} style={{ gap: 12 }}>
       {meta.map((m) => {
         const long = (values[m.name] || '').length > 60;
+        const list = inputListFor(m.name);
+        const id = `${uid}-${m.name}`;
+        const set = (v: string) => onChange({ ...values, [m.name]: v });
         return (
-          <Field key={m.name} label={humanizeVariable(m.name)} required={m.required} hint={m.description || (m.declared ? 'Added at the end of the prompt unless placed in the text' : `{${m.name}}`)} htmlFor={`${uid}-${m.name}`}>
-            {long ? <Textarea id={`${uid}-${m.name}`} rows={3} value={values[m.name] ?? ''} onChange={(e) => onChange({ ...values, [m.name]: e.target.value })} />
-              : <Input id={`${uid}-${m.name}`} value={values[m.name] ?? ''} placeholder={m.required ? 'Required' : 'Optional'} onChange={(e) => onChange({ ...values, [m.name]: e.target.value })} />}
+          <Field key={m.name} label={humanizeVariable(m.name)} required={m.required} hint={m.description || list?.description || (m.declared ? 'Added at the end of the prompt unless placed in the text' : `{${m.name}}`)} htmlFor={id}>
+            {list && list.options.length ? <InputChoice id={id} meta={m} list={list} value={values[m.name] ?? ''} onChange={set} />
+              : long ? <Textarea id={id} rows={3} value={values[m.name] ?? ''} onChange={(e) => set(e.target.value)} />
+              : <Input id={id} value={values[m.name] ?? ''} placeholder={m.required ? 'Required' : 'Optional'} onChange={(e) => set(e.target.value)} />}
           </Field>
         );
       })}
@@ -132,14 +138,23 @@ export function VariableMetaEditor({ meta, onChange, onInsert }: { meta: Variabl
     setDraft(''); setErr(null);
   };
   const set = (i: number, patch: Partial<VariableMeta>) => onChange(meta.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const [listModal, setListModal] = useState<{ list?: InputList; name: string } | null>(null);
+  const dl = useId();
+  useStoreVersion();
+  const library = inputLists();
   return (
     <div className="col gap-12">
       {meta.length === 0 && <p className="small muted">No inputs yet. Add one below (for example “Company name”, “Industry”), or type <span className="var-chip">{'{Company name}'}</span> in the prompt to fill it in place.</p>}
       {meta.map((m, i) => (
         <div key={m.name} className="input-row">
-          <div className="row gap-8" style={{ minWidth: 0 }}>
-            <span className="strong truncate">{humanizeVariable(m.name)}</span>
-            <span className="badge">{m.declared ? 'Input' : 'In text'}</span>
+          <div className="col" style={{ minWidth: 0, alignItems: 'flex-start' }}>
+            <div className="row gap-8" style={{ minWidth: 0, maxWidth: '100%' }}>
+              <span className="strong truncate">{humanizeVariable(m.name)}</span>
+              <span className="badge">{m.declared ? 'Input' : 'In text'}</span>
+            </div>
+            {(() => { const l = inputListFor(m.name); return l
+              ? <Button size="sm" variant="ghost" className="input-dd" icon={<ListChecks />} title="Edit the drop-down options (Input Library)" onClick={() => setListModal({ list: l, name: l.name })}>Drop-down · {l.options.length}</Button>
+              : <Button size="sm" variant="ghost" className="input-dd" icon={<ListPlus />} title="Pick this input from a list of options" onClick={() => setListModal({ name: m.name })}>Add drop-down</Button>; })()}
           </div>
           <Input className="grow" style={{ flex: '1 1 180px' }} placeholder="Help text (optional)" value={m.description || ''} onChange={(e) => set(i, { description: e.target.value })} />
           <div className="row gap-4">
@@ -150,11 +165,13 @@ export function VariableMetaEditor({ meta, onChange, onInsert }: { meta: Variabl
         </div>
       ))}
       <div className="row gap-8">
-        <Input className="grow" value={draft} maxLength={64} placeholder="New input title, e.g. Company name" aria-label="New input title" onChange={(e) => { setDraft(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); } }} />
+        <Input className="grow" list={library.length ? dl : undefined} value={draft} maxLength={64} placeholder="New input title, e.g. Company name" aria-label="New input title" onChange={(e) => { setDraft(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); } }} />
         <Button icon={<Plus />} onClick={add} disabled={!draft.trim()}>Add input</Button>
       </div>
+      {library.length > 0 && <datalist id={dl}>{library.map((l) => <option key={l.id} value={l.name}>{`${l.options.length} options`}</option>)}</datalist>}
       {err && <p className="tiny danger-text">{err}</p>}
-      <p className="tiny faint">Inputs written in the text as {'{Title}'} are filled in place. Other inputs are added at the end of the completed prompt as an “Inputs” list.</p>
+      <p className="tiny faint">Inputs written in the text as {'{Title}'} are filled in place. Other inputs are added at the end of the completed prompt as an “Inputs” list. Inputs with the same title as one in the Input Library are filled from its drop-down.</p>
+      <InputListModal open={!!listModal} onClose={() => setListModal(null)} list={listModal?.list} defaultName={listModal?.name} />
     </div>
   );
 }

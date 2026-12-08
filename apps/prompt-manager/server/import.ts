@@ -100,6 +100,24 @@ function fromTable(rows: unknown[][]): { recs: RawRec[]; structure: string[] } {
   return { recs, structure: [] };
 }
 
+/** Every sheet of an .xlsx file as rows of cell text (null when the file is not a readable workbook). */
+export async function readWorkbook(buf: Buffer): Promise<{ name: string; rows: unknown[][] }[] | null> {
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook();
+  try { await wb.xlsx.load(buf as any); } catch { return null; }
+  return wb.worksheets.map((ws) => {
+    const rows: unknown[][] = [];
+    ws.eachRow({ includeEmpty: false }, (row: any) => {
+      rows.push(Array.from((row.values as unknown[]).slice(1), (v: any) => {
+        if (v == null) return '';
+        if (typeof v === 'object') return v.richText ? v.richText.map((r: any) => r.text).join('') : v.text ?? v.result ?? (v instanceof Date ? v.toISOString() : '');
+        return v;
+      }));
+    });
+    return { name: ws.name, rows };
+  });
+}
+
 async function parseXlsx(buf: Buffer) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();

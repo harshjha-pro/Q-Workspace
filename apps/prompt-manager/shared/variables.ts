@@ -6,6 +6,23 @@ import type { VariableMeta } from './schema';
 const VAR_RE = /(?<!\{)\{([A-Za-z_][A-Za-z0-9_ .-]{0,63}?)\s*\}(?!\})/g;
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
+/** Clean an input title as typed (or as written in a file): no braces, single spaces, no "optional" question mark. */
+export const cleanInputName = (s: string) => String(s ?? '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim().replace(/\s*\?$/, '').trim();
+/** How prompt inputs are matched to Input Library entries: by title, ignoring case, spacing and a trailing "?". */
+export const inputKey = (s: string) => key(cleanInputName(s));
+
+/** Trim, drop empties and case-insensitive duplicates, keep the first spelling and the order. */
+export function cleanOptions(list: unknown[], max = 500, len = 200): string[] {
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const raw of list) {
+    const v = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, len);
+    if (!v || seen.has(v.toLowerCase())) continue;
+    seen.add(v.toLowerCase()); out.push(v);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 export function detectVariables(...texts: (string | undefined | null)[]): string[] {
   const seen = new Map<string, string>();
   for (const t of texts) {

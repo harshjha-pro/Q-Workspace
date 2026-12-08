@@ -5,7 +5,7 @@ import {
   FileText, ListOrdered, Tag as TagIcon, CheckCircle2, Circle, RotateCcw, GitCompare, Eye, PackageOpen, ArrowUpDown, X,
 } from 'lucide-react';
 import { store, useStoreVersion } from '../../lib/store';
-import { promptsOf, collectionsOf, stepsOf, versionsOfPrompt, getProject, projectLabel, registerTags } from '../../lib/data';
+import { promptsOf, collectionsOf, stepsOf, versionsOfPrompt, getProject, projectLabel, registerTags, inputListFor } from '../../lib/data';
 import { api } from '../../lib/api';
 import { copyText, matches, timeAgo, formatDateTime, useIsMobile, plural, cx } from '../../lib/util';
 import { fillVariables, fillPrompt, withAppendedInputs, missingRequired, humanizeVariable } from '../../../shared/variables';
@@ -273,7 +273,7 @@ export function PromptDetail({ prompt: p, embedded }: { prompt: Prompt; embedded
             <Detail label="Purpose / intended use" value={p.purpose} />
             <Detail label="Additional instructions" value={p.instructions} />
             <Detail label="Tags" value={p.tags.length ? <Tags tags={p.tags} max={20} /> : ''} />
-            <Detail label="Inputs" value={p.variables.length ? <div className="col gap-4">{p.variables.map((v) => <div key={v.name} className="row gap-8 row-wrap"><span className="strong small">{humanizeVariable(v.name)}</span><span className="tiny">{v.required ? 'Required' : 'Optional'}</span>{v.description && <span className="tiny muted">— {v.description}</span>}</div>)}</div> : ''} />
+            <Detail label="Inputs" value={p.variables.length ? <div className="col gap-4">{p.variables.map((v) => <div key={v.name} className="row gap-8 row-wrap"><span className="strong small">{humanizeVariable(v.name)}</span><span className="tiny">{v.required ? 'Required' : 'Optional'}</span>{inputListFor(v.name) && <span className="tiny muted">· drop-down ({inputListFor(v.name)!.options.length} options)</span>}{v.description && <span className="tiny muted">— {v.description}</span>}</div>)}</div> : ''} />
             <Detail label="Collections" value={store.all('collection_steps').filter((s) => s.prompt_id === p.id).map((s) => store.get('collections', s.collection_id)).filter(Boolean).map((c) => <Link key={c!.id} to={`/p/${c!.project_id}/collections/${c!.id}`} className="tag">{c!.name}</Link>)} />
             <Detail label="Location" value={projectLabel(p.project_id)} />
             {p.source_template_id && <Detail label="Created from template" value={store.get('templates', p.source_template_id)?.title ?? 'Deleted template'} />}

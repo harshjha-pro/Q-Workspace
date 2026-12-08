@@ -15,6 +15,7 @@ import FileDetail, { FileCompare } from './pages/workspace/FileDetail';
 import { TasksTab, NotesTab, ActivityTab } from './pages/workspace/Productivity';
 import BulkImport from './pages/BulkImport';
 import VaultPage from './pages/Vault';
+import InputLibraryPage, { InputImportPage } from './pages/Inputs';
 import LibraryPage, { TemplateDetail, TemplateEditor } from './pages/Library';
 import { SearchPage, FavouritesPage, AllCollectionsPage } from './pages/Global';
 import SettingsPage from './pages/settings/Settings';
@@ -68,6 +69,8 @@ function makeRouter() {
         { path: 'favourites', element: <FavouritesPage /> },
         { path: 'import', element: <BulkImport /> },
         { path: 'vault', element: <VaultPage /> },
+        { path: 'inputs', element: <InputLibraryPage /> },
+        { path: 'inputs/import', element: <InputImportPage /> },
         { path: 'settings', element: <SettingsPage /> },
         { path: 'settings/:section', element: <SettingsPage /> },
         { path: '*', element: <NotFound /> },

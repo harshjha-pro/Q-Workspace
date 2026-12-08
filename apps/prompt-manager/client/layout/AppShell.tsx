@@ -3,7 +3,7 @@ import { NavLink, Link, useLocation, useNavigate, Outlet } from 'react-router-do
 import {
   LayoutDashboard, FolderKanban, Library, ListOrdered, Search, Star, Settings, Upload, Plus, Layers3, CloudOff, RefreshCw, CheckCircle2, AlertTriangle,
   Lock, LogOut, MoreHorizontal, ArrowLeft, FileUp, PackageOpen, FilePlus2, FolderPlus, KeyRound, Pin, GitMerge, ShieldCheck,
-  Archive,
+  Archive, ListChecks,
 } from 'lucide-react';
 import { useSyncStatus, store, useStoreVersion } from '../lib/store';
 import { useSession, lock, logout, reauthenticate } from '../lib/session';
@@ -128,6 +128,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: <LayoutDashboard />, end: true },
   { to: '/projects', label: 'Projects', icon: <FolderKanban /> },
   { to: '/library', label: 'Prompt Library', icon: <Library /> },
+  { to: '/inputs', label: 'Input Library', icon: <ListChecks /> },
   { to: '/collections', label: 'Collections', icon: <ListOrdered /> },
   { to: '/search', label: 'Search', icon: <Search /> },
   { to: '/favourites', label: 'Favourites', icon: <Star /> },
@@ -190,6 +191,7 @@ function MoreSheet({ open, onClose, onSignOut }: { open: boolean; onClose: () =>
   const s = useSyncStatus();
   const items: { label: string; icon: ReactNode; to?: string; onClick?: () => void; danger?: boolean }[] = [
     { label: 'Collections', icon: <ListOrdered />, to: '/collections' },
+    { label: 'Input Library', icon: <ListChecks />, to: '/inputs' },
     { label: 'Favourites & pinned', icon: <Star />, to: '/favourites' },
     { label: 'Attachment Vault', icon: <Archive />, to: '/vault' },
     { label: 'Bulk import prompts', icon: <Upload />, to: '/import' },

@@ -1,6 +1,7 @@
 // Derived selectors over the local replica.
 import { store } from './store';
-import type { Project, Prompt, Collection, CollectionStep, FileRec, FileCategory, Task, Note, Activity, FileVersion, PromptVersion, Template } from '../../shared/schema';
+import type { Project, Prompt, Collection, CollectionStep, FileRec, FileCategory, Task, Note, Activity, FileVersion, PromptVersion, Template, InputList } from '../../shared/schema';
+import { inputKey } from '../../shared/variables';
 
 export const projects = () => store.all('projects');
 export const topProjects = (includeArchived = false) => projects().filter((p) => !p.parent_id && (includeArchived || !p.archived));
@@ -96,4 +97,27 @@ export function touchProject(id: string) {
   if (getProject(id)) store.update('projects', id, { last_accessed_at: new Date().toISOString() });
 }
 
-export type { Project, Prompt, Collection, CollectionStep, FileRec, Task, Note, Activity, Template };
+// ---------- Input Library ----------
+let inputCache: { v: number; byKey: Map<string, InputList>; used: Map<string, { name: string; prompts: number }> } | null = null;
+function inputIndex() {
+  if (inputCache?.v === store.version) return inputCache;
+  const byKey = new Map<string, InputList>();
+  for (const l of store.all('input_lists')) byKey.set(inputKey(l.name), l);
+  const used = new Map<string, { name: string; prompts: number }>();
+  for (const p of [...store.all('prompts'), ...store.all('templates')]) {
+    for (const k of new Set(p.variables.map((v) => inputKey(v.name)))) {
+      const name = p.variables.find((v) => inputKey(v.name) === k)!.name;
+      const u = used.get(k); if (u) u.prompts++; else used.set(k, { name, prompts: 1 });
+    }
+  }
+  return (inputCache = { v: store.version, byKey, used });
+}
+export const inputLists = () => store.all('input_lists').sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
+/** The Input Library entry whose title matches a prompt input (case, spacing and a trailing "?" ignored). */
+export const inputListFor = (name: string) => inputIndex().byKey.get(inputKey(name));
+/** How many prompts and library templates use an input title. */
+export const inputUsage = (name: string) => inputIndex().used.get(inputKey(name))?.prompts ?? 0;
+/** Input titles used by prompts / templates that have no Input Library entry yet, most used first. */
+export const inputsWithoutList = () => [...inputIndex().used.entries()].filter(([k]) => !inputIndex().byKey.has(k)).map(([, u]) => u).sort((a, b) => b.prompts - a.prompts || a.name.localeCompare(b.name));
+
+export type { Project, Prompt, Collection, CollectionStep, FileRec, Task, Note, Activity, Template, InputList };

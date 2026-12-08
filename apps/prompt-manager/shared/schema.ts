@@ -79,6 +79,12 @@ const ENTITY_DEFS = {
     writable: ['project_id', 'title', 'body', 'pinned', 'sort'],
     conflictFields: ['title', 'body'],
   },
+  input_lists: {
+    table: 'input_lists', label: 'Input', titleField: 'name', clientWritable: true,
+    fields: { ...base, name: 'text', description: 'text', options: 'json', allow_custom: 'bool', sort: 'real' },
+    writable: ['name', 'description', 'options', 'allow_custom', 'sort'],
+    conflictFields: ['name', 'description'],
+  },
   tags: {
     table: 'tags', label: 'Tag', titleField: 'name', clientWritable: true,
     fields: { ...base, name: 'text', color: 'text' },
@@ -119,12 +125,14 @@ export interface FileVersion extends BaseRow { file_id: string; label: string; m
 export interface Task extends BaseRow { project_id: string; title: string; description: string; done: boolean; due_date: string | null; priority: '' | 'low' | 'medium' | 'high'; sort: number; completed_at: string | null }
 export interface Note extends BaseRow { project_id: string; title: string; body: string; pinned: boolean; sort: number }
 export interface Tag extends BaseRow { name: string; color: string }
+/** Input Library entry: the choices offered as a dropdown for every prompt input with the same title. */
+export interface InputList extends BaseRow { name: string; description: string; options: string[]; allow_custom: boolean; sort: number }
 export interface Activity extends BaseRow { project_id: string | null; entity: string; entity_id: string; action: string; summary: string }
 export interface ImportJob extends BaseRow { destination: 'library' | 'project'; project_id: string | null; format: string; filename: string; default_type: PromptType; total: number; imported: number; skipped: number; failed: number; duplicates: number; status: string }
 
 export interface RowMap {
   projects: Project; prompts: Prompt; prompt_versions: PromptVersion; templates: Template; collections: Collection;
-  collection_steps: CollectionStep; files: FileRec; file_versions: FileVersion; tasks: Task; notes: Note; tags: Tag;
+  collection_steps: CollectionStep; files: FileRec; file_versions: FileVersion; tasks: Task; notes: Note; tags: Tag; input_lists: InputList;
   activity: Activity; import_jobs: ImportJob;
 }
 
@@ -138,7 +146,11 @@ export const DEFAULTS: { [K in EntityName]?: Partial<RowMap[K]> } = {
   tasks: { description: '', done: false, due_date: null, priority: '', sort: 0, completed_at: null },
   notes: { body: '', pinned: false, sort: 0 },
   tags: { color: 'slate' },
+  input_lists: { description: '', options: [], allow_custom: true, sort: 0 },
 };
+
+export const INPUT_OPTIONS_MAX = 500;
+export const INPUT_OPTION_LEN = 200;
 
 export const STATUS_LABEL: Record<Status, string> = { not_started: 'Not Started', in_progress: 'In Progress', completed: 'Completed' };
 export const CATEGORY_LABEL: Record<FileCategory, string> = { reference: 'Reference Files', additional: 'Additional Files', output: 'AI Outputs' };

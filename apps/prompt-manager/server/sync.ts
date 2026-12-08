@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { q, now, uuid, UUID_RE, getRow, insertRow, patchRow, fromDb, currentRev, getEpoch, getSettings } from './db';
-import { ENTITIES, ENTITY_NAMES, DEFAULTS, type EntityName, type FieldType } from '../shared/schema';
-import { mergeVariableMeta } from '../shared/variables';
+import { ENTITIES, ENTITY_NAMES, DEFAULTS, INPUT_OPTIONS_MAX, INPUT_OPTION_LEN, type EntityName, type FieldType } from '../shared/schema';
+import { mergeVariableMeta, cleanInputName, cleanOptions } from '../shared/variables';
 import { logActivity, projectOf } from './activity';
 import { reindex } from './search';
 import { deleteBlobsForFile } from './storage';
@@ -56,6 +56,13 @@ function validateValue(_entity: EntityName, field: string, t: FieldType, v: unkn
         if (!Array.isArray(v) || v.length > 200) throw new MutationError('Invalid variables');
         return v.map((m: any) => ({ name: String(m?.name ?? '').replace(/[{}]/g, '').trim().slice(0, 64), required: !!m?.required, description: String(m?.description ?? '').slice(0, 500), declared: !!m?.declared })).filter((m) => m.name);
       }
+      if (field === 'options') {
+        if (!Array.isArray(v)) throw new MutationError('Options must be a list');
+        if (v.length > INPUT_OPTIONS_MAX * 2) throw new MutationError(`An input can have at most ${INPUT_OPTIONS_MAX} options`);
+        const out = cleanOptions(v, INPUT_OPTIONS_MAX + 1, INPUT_OPTION_LEN);
+        if (out.length > INPUT_OPTIONS_MAX) throw new MutationError(`An input can have at most ${INPUT_OPTIONS_MAX} options`);
+        return out;
+      }
       if (field === 'variable_values') {
         if (typeof v !== 'object' || Array.isArray(v)) throw new MutationError('Invalid variable values');
         const out: Record<string, string> = {};
@@ -65,6 +72,12 @@ function validateValue(_entity: EntityName, field: string, t: FieldType, v: unkn
       return v;
     }
   }
+}
+
+/** Input titles are unique (ignoring case): a prompt input matches at most one dropdown. */
+async function assertUniqueInput(name: string, exceptId?: string) {
+  const rows = await q.all<any>(`SELECT id, name FROM input_lists WHERE deleted=0 AND lower(name)=lower(?)`, name);
+  if (rows.some((r) => r.id !== exceptId)) throw new MutationError(`An input called “${name}” already exists`, 'duplicate');
 }
 
 function cleanData(entity: EntityName, data: Record<string, unknown>) {
@@ -151,6 +164,13 @@ export async function createRecord(entity: EntityName, id: string, raw: Record<s
       break;
     case 'files':
       throw new MutationError('Files are created by uploading', 'invalid');
+    case 'input_lists':
+      data.name = cleanInputName(data.name || '');
+      if (!data.name) throw new MutationError('Input title is required');
+      if (data.name.length > 64) throw new MutationError('Keep the input title under 64 characters');
+      await assertUniqueInput(data.name);
+      if (raw.sort === undefined) data.sort = Number(((await q.get<any>(`SELECT MAX(sort) AS m FROM input_lists WHERE deleted=0`))?.m) || 0) + 1;
+      break;
   }
   const row = await insertRow<any>(entity, { ...data, id });
   if (entity === 'prompts') await snapshotPrompt(row, opts.note || 'Created');
@@ -194,6 +214,12 @@ export async function updateRecord(entity: EntityName, id: string, raw: Record<s
     if (await q.get(`SELECT 1 AS x FROM projects WHERE parent_id=? AND deleted=0`, id)) throw new MutationError('A project with subprojects cannot become a subproject');
   }
   if (entity === 'prompts' && 'project_id' in apply) await requireParent('projects', apply.project_id, 'Project');
+  if (entity === 'input_lists' && 'name' in apply) {
+    apply.name = cleanInputName(apply.name);
+    if (apply.name.length > 64) throw new MutationError('Keep the input title under 64 characters');
+    if (apply.name) await assertUniqueInput(apply.name, id);
+    if (same(current.name, apply.name)) delete apply.name;
+  }
   if (entity === 'tasks' && 'done' in apply) apply.completed_at = apply.done ? now() : null;
   if (entity === 'collection_steps' && 'completed' in apply) apply.completed_at = apply.completed ? now() : null;
   if ((entity === 'prompts' || entity === 'templates') && ('content' in apply || 'instructions' in apply || 'variables' in apply)) {

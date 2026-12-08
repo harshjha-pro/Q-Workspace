@@ -8,7 +8,7 @@ ensureDirs();
 // On serverless hosting a database URL is mandatory (checked in buildApp); never open a throwaway SQLite file there.
 if (!config.serverless || config.databaseUrl) void connect({ url: config.databaseUrl, sqliteFile: config.dbPath }).catch(() => {});
 
-const SCHEMA_VERSION = '4';
+const SCHEMA_VERSION = '5';
 
 // ---------- Portable column types ----------
 type Col = 'id' | 'key' | 'ts' | 'text' | 'long' | 'int' | 'real' | 'blob';

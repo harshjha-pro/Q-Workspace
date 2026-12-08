@@ -273,6 +273,67 @@ test('templates: insert creates an independent copy', async () => {
   assert.equal(((await q.get(`SELECT content FROM templates WHERE id=?`, tid)) as any).content, 'SWOT for {company_name}');
 });
 
+test('input library: drop-down options, unique titles, bulk import from Excel and pasted text', async () => {
+  const a = uid(), b = uid();
+  const r = await push([{ entity: 'input_lists', op: 'create', id: a, data: { name: ' {Industry}? ', options: [' SaaS', 'Retail', 'saas', '', 'Health   care'] } }]);
+  assert.equal(r.json.results[0].status, 'ok', JSON.stringify(r.json));
+  const row = (await q.get(`SELECT * FROM input_lists WHERE id=?`, a)) as any;
+  assert.equal(row.name, 'Industry');
+  assert.deepEqual(JSON.parse(row.options), ['SaaS', 'Retail', 'Health care']);
+  assert.equal(!!Number(row.allow_custom), true, 'other values allowed by default');
+  const dup = await push([{ entity: 'input_lists', op: 'create', id: b, data: { name: 'INDUSTRY', options: ['x'] } }]);
+  assert.equal(dup.json.results[0].status, 'error', 'titles are unique ignoring case');
+  await push([{ entity: 'input_lists', op: 'create', id: b, data: { name: 'Region', options: ['EU'] } }]);
+  const rename = await push([{ entity: 'input_lists', op: 'update', id: b, data: { name: 'industry' } }]);
+  assert.equal(rename.json.results[0].status, 'error', 'cannot rename onto an existing title');
+  const tooMany = await push([{ entity: 'input_lists', op: 'create', id: uid(), data: { name: 'Big', options: Array.from({ length: 501 }, (_, i) => `o${i}`) } }]);
+  assert.equal(tooMany.json.results[0].status, 'error');
+  const pulled = await call('GET', '/api/sync/pull?since=0');
+  assert.ok(pulled.json.changes.input_lists.some((x: any) => x.id === a), 'input lists sync to devices');
+
+  // Template: the header row, and the file itself imports its three example inputs.
+  const ExcelJS = (await import('exceljs')).default;
+  const { INPUT_TEMPLATE_HEADERS } = await import('../server/inputs');
+  const t = await call('GET', '/api/inputs/import/template');
+  assert.match(String(t.raw.headers['content-disposition']), /input-import-template\.xlsx/);
+  const tb = new ExcelJS.Workbook(); await tb.xlsx.load(t.raw.rawPayload as any);
+  assert.deepEqual((tb.getWorksheet('Inputs')!.getRow(1).values as any[]).slice(1), INPUT_TEMPLATE_HEADERS);
+  const preview = async (name: string, content: Buffer | string) => {
+    const m = multipart({}, { name, content });
+    const res = await app.inject({ method: 'POST', url: '/api/inputs/import/preview', payload: m.payload, headers: { ...m.headers, cookie, 'x-ppm-csrf': csrf } });
+    return { status: res.statusCode, json: res.json() };
+  };
+  const tp = await preview('input-import-template.xlsx', t.raw.rawPayload);
+  assert.equal(tp.json.summary.valid, 3, JSON.stringify(tp.json));
+  assert.deepEqual(tp.json.rows.map((x: any) => [x.name, x.options.length, x.allowCustom]), [['Industry', 5, true], ['Region', 5, true], ['Tone', 4, false]]);
+
+  // A workbook as an AI might return it: help sheet first, renamed sheet, "Option N" columns, a repeated input, bad rows.
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet('How to use').addRow(['Fill one input per row']);
+  const ws = wb.addWorksheet('Filled inputs');
+  ws.addRow(['Input Title', 'Allow other value', 'Option 1', 'Option 2', 'Option 3']);
+  ws.addRow(['Company size', 'no', 'Small', 'Medium', 'Large']);
+  ws.addRow(['Company Size?', '', 'Enterprise', 'Small', '']);
+  ws.addRow(['', '', 'Orphan', '', '']);
+  ws.addRow(['Empty', '', '', '', '']);
+  const xr = await preview('inputs-filled.xlsx', Buffer.from(await wb.xlsx.writeBuffer()));
+  assert.equal(xr.status, 200, JSON.stringify(xr.json));
+  assert.equal(xr.json.summary.valid, 1);
+  assert.equal(xr.json.summary.errors, 2);
+  assert.deepEqual(xr.json.rows[0].options, ['Small', 'Medium', 'Large', 'Enterprise'], 'repeated input rows are combined');
+  assert.equal(xr.json.rows[0].allowCustom, false);
+  assert.match(xr.json.rows[0].warnings.join(' '), /combined/);
+  assert.match(xr.json.rows.find((x: any) => x.name === 'Empty').errors.join(' '), /No options/);
+  assert.equal((await preview('inputs.csv', 'Input Title,Options\nA,B\n')).status, 415, 'Excel only');
+
+  // Pasted lists: "Title: a; b", a title line followed by one option per line, and rows copied from Excel.
+  const paste = (text: string) => call('POST', '/api/inputs/import/preview', { paste: text });
+  const p1 = await paste('Here you go:\n```\nIndustry: SaaS; Retail; Fintech\n\nRegion\n- Europe\n- Asia\n\nCompany size: Small, Medium, Large\n```');
+  assert.deepEqual(p1.json.rows.map((x: any) => [x.name, x.options]), [['Industry', ['SaaS', 'Retail', 'Fintech']], ['Region', ['Europe', 'Asia']], ['Company size', ['Small', 'Medium', 'Large']]]);
+  const p2 = await paste('Input Title\tDescription\tAllow Other Value\tOptions\nTone\tStyle\tNo\t"Formal\nFriendly"\n');
+  assert.deepEqual(p2.json.rows.map((x: any) => [x.name, x.description, x.allowCustom, x.options]), [['Tone', 'Style', false, ['Formal', 'Friendly']]]);
+});
+
 test('duplicate project copies the hierarchy', async () => {
   const r = await call('POST', `/api/projects/${projectId}/duplicate`, {});
   const subs = (await q.get(`SELECT COUNT(*) n FROM projects WHERE parent_id=? AND deleted=0`, r.json.id)) as any;
