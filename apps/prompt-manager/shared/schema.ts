@@ -23,13 +23,13 @@ const base = { id: 'text', rev: 'int', deleted: 'int', deleted_at: 'text', delet
 const ENTITY_DEFS = {
   projects: {
     table: 'projects', label: 'Project', titleField: 'name', clientWritable: true, projectKey: 'id',
-    fields: { ...base, parent_id: 'text', name: 'text', description: 'text', icon: 'text', avatar: 'text', color: 'text', status: 'text', tags: 'json', favourite: 'bool', pinned: 'bool', archived: 'bool', sort: 'real', variable_values: 'json', last_accessed_at: 'text' },
+    fields: { ...base, code: 'text', parent_id: 'text', name: 'text', description: 'text', icon: 'text', avatar: 'text', color: 'text', status: 'text', tags: 'json', favourite: 'bool', pinned: 'bool', archived: 'bool', sort: 'real', variable_values: 'json', last_accessed_at: 'text' },
     writable: ['parent_id', 'name', 'description', 'icon', 'avatar', 'color', 'status', 'tags', 'favourite', 'pinned', 'archived', 'sort', 'variable_values', 'last_accessed_at'],
     conflictFields: ['name', 'description'],
   },
   prompts: {
     table: 'prompts', label: 'Prompt', titleField: 'title', clientWritable: true, projectKey: 'project_id',
-    fields: { ...base, project_id: 'text', title: 'text', content: 'text', description: 'text', purpose: 'text', type: 'text', tags: 'json', instructions: 'text', variables: 'json', sort: 'real', version_no: 'int', source_template_id: 'text', import_job_id: 'text' },
+    fields: { ...base, code: 'text', project_id: 'text', title: 'text', content: 'text', description: 'text', purpose: 'text', type: 'text', tags: 'json', instructions: 'text', variables: 'json', sort: 'real', version_no: 'int', source_template_id: 'text', import_job_id: 'text' },
     writable: ['project_id', 'title', 'content', 'description', 'purpose', 'type', 'tags', 'instructions', 'variables', 'sort', 'source_template_id'],
     conflictFields: ['title', 'content', 'description', 'purpose', 'instructions'],
   },
@@ -40,7 +40,7 @@ const ENTITY_DEFS = {
   },
   templates: {
     table: 'templates', label: 'Template', titleField: 'title', clientWritable: true,
-    fields: { ...base, title: 'text', content: 'text', description: 'text', purpose: 'text', type: 'text', tags: 'json', instructions: 'text', variables: 'json', favourite: 'bool', sort: 'real', import_job_id: 'text' },
+    fields: { ...base, code: 'text', title: 'text', content: 'text', description: 'text', purpose: 'text', type: 'text', tags: 'json', instructions: 'text', variables: 'json', favourite: 'bool', sort: 'real', import_job_id: 'text' },
     writable: ['title', 'content', 'description', 'purpose', 'type', 'tags', 'instructions', 'variables', 'favourite', 'sort'],
     conflictFields: ['title', 'content', 'description', 'purpose', 'instructions'],
   },
@@ -81,7 +81,7 @@ const ENTITY_DEFS = {
   },
   input_lists: {
     table: 'input_lists', label: 'Input', titleField: 'name', clientWritable: true,
-    fields: { ...base, name: 'text', description: 'text', options: 'json', allow_custom: 'bool', sort: 'real' },
+    fields: { ...base, code: 'text', name: 'text', description: 'text', options: 'json', allow_custom: 'bool', sort: 'real' },
     writable: ['name', 'description', 'options', 'allow_custom', 'sort'],
     conflictFields: ['name', 'description'],
   },
@@ -112,12 +112,17 @@ export type Status = 'not_started' | 'in_progress' | 'completed';
 export type PromptType = 'mandatory' | 'optional';
 export type FileCategory = 'reference' | 'additional' | 'output';
 /** An input of a prompt. `declared` = added by the user (kept even if not placed in the text as {Name}). */
-export interface VariableMeta { name: string; required: boolean; description?: string; declared?: boolean }
+/**
+ * A prompt / template input. `id` is its permanent number within the prompt (I01 …; full id
+ * PRAA01@I01). `list_id` links it to an Input Library entry (its drop-down); 'none' = no drop-down
+ * even if a library entry has the same title; unset = use the entry with the same title.
+ */
+export interface VariableMeta { name: string; required: boolean; description?: string; declared?: boolean; id?: string; list_id?: string }
 
-export interface Project extends BaseRow { parent_id: string | null; name: string; description: string; icon: string; avatar: string; color: string; status: Status; tags: string[]; favourite: boolean; pinned: boolean; archived: boolean; sort: number; variable_values: Record<string, string>; last_accessed_at: string | null }
-export interface Prompt extends BaseRow { project_id: string; title: string; content: string; description: string; purpose: string; type: PromptType; tags: string[]; instructions: string; variables: VariableMeta[]; sort: number; version_no: number; source_template_id: string | null; import_job_id: string | null }
+export interface Project extends BaseRow { code: string | null; parent_id: string | null; name: string; description: string; icon: string; avatar: string; color: string; status: Status; tags: string[]; favourite: boolean; pinned: boolean; archived: boolean; sort: number; variable_values: Record<string, string>; last_accessed_at: string | null }
+export interface Prompt extends BaseRow { code: string | null; project_id: string; title: string; content: string; description: string; purpose: string; type: PromptType; tags: string[]; instructions: string; variables: VariableMeta[]; sort: number; version_no: number; source_template_id: string | null; import_job_id: string | null }
 export interface PromptVersion extends BaseRow { prompt_id: string; version_no: number; title: string; content: string; description: string; purpose: string; type: PromptType; tags: string[]; instructions: string; change_note: string }
-export interface Template extends BaseRow { title: string; content: string; description: string; purpose: string; type: PromptType; tags: string[]; instructions: string; variables: VariableMeta[]; favourite: boolean; sort: number; import_job_id: string | null }
+export interface Template extends BaseRow { code: string | null; title: string; content: string; description: string; purpose: string; type: PromptType; tags: string[]; instructions: string; variables: VariableMeta[]; favourite: boolean; sort: number; import_job_id: string | null }
 export interface Collection extends BaseRow { project_id: string; name: string; description: string; sort: number; workflow_status: 'idle' | 'running' | 'done'; current_step_id: string | null; started_at: string | null; finished_at: string | null }
 export interface CollectionStep extends BaseRow { collection_id: string; prompt_id: string; sort: number; instructions: string; completed: boolean; completed_at: string | null }
 export interface FileRec extends BaseRow { project_id: string; category: FileCategory; name: string; description: string; prompt_ids: string[]; latest_version_id: string | null; version_count: number; size: number; mime: string; ext: string; tags: string[] }
@@ -126,7 +131,7 @@ export interface Task extends BaseRow { project_id: string; title: string; descr
 export interface Note extends BaseRow { project_id: string; title: string; body: string; pinned: boolean; sort: number }
 export interface Tag extends BaseRow { name: string; color: string }
 /** Input Library entry: the choices offered as a dropdown for every prompt input with the same title. */
-export interface InputList extends BaseRow { name: string; description: string; options: string[]; allow_custom: boolean; sort: number }
+export interface InputList extends BaseRow { code: string | null; name: string; description: string; options: string[]; allow_custom: boolean; sort: number }
 export interface Activity extends BaseRow { project_id: string | null; entity: string; entity_id: string; action: string; summary: string }
 export interface ImportJob extends BaseRow { destination: 'library' | 'project'; project_id: string | null; format: string; filename: string; default_type: PromptType; total: number; imported: number; skipped: number; failed: number; duplicates: number; status: string }
 
@@ -137,16 +142,16 @@ export interface RowMap {
 }
 
 export const DEFAULTS: { [K in EntityName]?: Partial<RowMap[K]> } = {
-  projects: { parent_id: null, description: '', icon: 'folder', avatar: '', color: 'indigo', status: 'not_started', tags: [], favourite: false, pinned: false, archived: false, sort: 0, variable_values: {}, last_accessed_at: null },
-  prompts: { description: '', purpose: '', type: 'optional', tags: [], instructions: '', variables: [], sort: 0, version_no: 1, source_template_id: null, import_job_id: null },
-  templates: { description: '', purpose: '', type: 'optional', tags: [], instructions: '', variables: [], favourite: false, sort: 0, import_job_id: null },
+  projects: { code: null, parent_id: null, description: '', icon: 'folder', avatar: '', color: 'indigo', status: 'not_started', tags: [], favourite: false, pinned: false, archived: false, sort: 0, variable_values: {}, last_accessed_at: null },
+  prompts: { code: null, description: '', purpose: '', type: 'optional', tags: [], instructions: '', variables: [], sort: 0, version_no: 1, source_template_id: null, import_job_id: null },
+  templates: { code: null, description: '', purpose: '', type: 'optional', tags: [], instructions: '', variables: [], favourite: false, sort: 0, import_job_id: null },
   collections: { description: '', sort: 0, workflow_status: 'idle', current_step_id: null, started_at: null, finished_at: null },
   collection_steps: { instructions: '', completed: false, completed_at: null, sort: 0 },
   files: { description: '', prompt_ids: [], tags: [], latest_version_id: null, version_count: 0, size: 0, mime: '', ext: '' },
   tasks: { description: '', done: false, due_date: null, priority: '', sort: 0, completed_at: null },
   notes: { body: '', pinned: false, sort: 0 },
   tags: { color: 'slate' },
-  input_lists: { description: '', options: [], allow_custom: true, sort: 0 },
+  input_lists: { code: null, description: '', options: [], allow_custom: true, sort: 0 },
 };
 
 export const INPUT_OPTIONS_MAX = 500;

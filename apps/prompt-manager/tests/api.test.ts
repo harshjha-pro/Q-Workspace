@@ -304,8 +304,8 @@ test('input library: drop-down options, unique titles, bulk import from Excel an
     return { status: res.statusCode, json: res.json() };
   };
   const tp = await preview('input-import-template.xlsx', t.raw.rawPayload);
-  assert.equal(tp.json.summary.valid, 3, JSON.stringify(tp.json));
-  assert.deepEqual(tp.json.rows.map((x: any) => [x.name, x.options.length, x.allowCustom]), [['Industry', 5, true], ['Region', 5, true], ['Tone', 4, false]]);
+  assert.equal(tp.json.summary.valid, 4, JSON.stringify(tp.json));
+  assert.deepEqual(tp.json.rows.map((x: any) => [x.name, x.options.length, x.allowCustom, x.links, x.required]), [['Industry', 5, true, ['PRAA01', 'PRAA02'], true], ['Region', 5, true, ['PRAA01'], false], ['Tone', 4, false, [], null], ['Target audience', 0, null, ['PRAA02'], true]]);
 
   // A workbook as an AI might return it: help sheet first, renamed sheet, "Option N" columns, a repeated input, bad rows.
   const wb = new ExcelJS.Workbook();
@@ -332,6 +332,109 @@ test('input library: drop-down options, unique titles, bulk import from Excel an
   assert.deepEqual(p1.json.rows.map((x: any) => [x.name, x.options]), [['Industry', ['SaaS', 'Retail', 'Fintech']], ['Region', ['Europe', 'Asia']], ['Company size', ['Small', 'Medium', 'Large']]]);
   const p2 = await paste('Input Title\tDescription\tAllow Other Value\tOptions\nTone\tStyle\tNo\t"Formal\nFriendly"\n');
   assert.deepEqual(p2.json.rows.map((x: any) => [x.name, x.description, x.allowCustom, x.options]), [['Tone', 'Style', false, ['Formal', 'Friendly']]]);
+});
+
+test('permanent IDs: projects, prompts, inputs, templates, Input Library; backfill; two-sheet import with update', async () => {
+  const { projectCodeAt, projectCodeIndex } = await import('../shared/codes');
+  assert.deepEqual([0, 1, 25, 26, 675, 676, 677].map(projectCodeAt), ['AA', 'AB', 'AZ', 'BA', 'ZZ', 'AAA', 'AAB']);
+  for (const n of [0, 30, 675, 676, 20000]) assert.equal(projectCodeIndex(projectCodeAt(n)), n);
+
+  const pa = uid(), pb = uid();
+  await push([{ entity: 'projects', op: 'create', id: pa, data: { name: 'Saas Blogs Maker' } }, { entity: 'projects', op: 'create', id: pb, data: { name: 'Second', code: 'ZZ' } }]);
+  const ca = ((await q.get(`SELECT code FROM projects WHERE id=?`, pa)) as any).code as string;
+  const cb = ((await q.get(`SELECT code FROM projects WHERE id=?`, pb)) as any).code as string;
+  assert.match(ca, /^[A-Z]{2,}$/);
+  assert.equal(projectCodeIndex(cb), projectCodeIndex(ca) + 1, 'client cannot choose a code; next in sequence');
+  const p1 = uid(), p2 = uid(), p3 = uid();
+  await push([
+    { entity: 'prompts', op: 'create', id: p1, data: { project_id: pa, title: 'Blog outline', content: 'Outline a blog about {Topic} for {Audience}.', variables: [{ name: 'Tone', required: false, declared: true }] } },
+    { entity: 'prompts', op: 'create', id: p2, data: { project_id: pa, title: 'Blog draft', content: 'Draft it.' } },
+  ]);
+  const get = async (id: string) => { const r = (await q.get(`SELECT code, variables FROM prompts WHERE id=?`, id)) as any; return { code: r.code as string, vars: JSON.parse(r.variables) as any[] }; };
+  const a1 = await get(p1), a2 = await get(p2);
+  assert.equal(a1.code, `PR${ca}01`);
+  assert.equal(a2.code, `PR${ca}02`);
+  assert.deepEqual(a1.vars.map((v) => [v.name, v.id]), [['Topic', 'I01'], ['Audience', 'I02'], ['Tone', 'I03']]);
+  // Ids survive edits from clients that do not send them, new inputs continue the sequence, removed numbers are not reused.
+  await push([{ entity: 'prompts', op: 'update', id: p1, data: { content: 'Outline a blog about {Topic}. Add {Keyword}.', variables: [{ name: 'Topic', required: true }, { name: 'Tone', required: false, declared: true }] } }]);
+  assert.deepEqual((await get(p1)).vars.map((v) => [v.name, v.id]), [['Topic', 'I01'], ['Keyword', 'I04'], ['Tone', 'I03']]);
+  // Deleting a prompt does not free its number; moving keeps the code.
+  await push([{ entity: 'prompts', op: 'delete', id: p2 }]);
+  await push([{ entity: 'prompts', op: 'create', id: p3, data: { project_id: pa, title: 'Blog SEO', content: 'SEO for {Topic}.' } }]);
+  assert.equal((await get(p3)).code, `PR${ca}03`);
+  await push([{ entity: 'prompts', op: 'update', id: p3, data: { project_id: pb } }]);
+  assert.equal((await get(p3)).code, `PR${ca}03`);
+  // Templates and Input Library entries.
+  const t1 = uid(), l1 = uid();
+  await push([{ entity: 'templates', op: 'create', id: t1, data: { title: 'T', content: 'Hello {Name}' } }, { entity: 'input_lists', op: 'create', id: l1, data: { name: 'Audience', options: ['Developers', 'Founders'] } }]);
+  assert.match(((await q.get(`SELECT code FROM templates WHERE id=?`, t1)) as any).code, /^TP\d{3}$/);
+  assert.match(((await q.get(`SELECT code FROM input_lists WHERE id=?`, l1)) as any).code, /^IN\d{3}$/);
+  // Explicit drop-down links are kept; 'none' switches a same-title drop-down off; bad values are dropped.
+  await push([{ entity: 'prompts', op: 'update', id: p3, data: { variables: [{ name: 'Topic', required: true, list_id: l1 }, { name: 'Audience', required: true, declared: true, list_id: 'none' }, { name: 'X', declared: true, list_id: 'nope', id: 'bad' }] } }]);
+  const v3 = (await get(p3)).vars;
+  assert.deepEqual(v3.map((v) => [v.name, v.list_id ?? null]), [['Topic', l1], ['Audience', 'none'], ['X', null]]);
+  assert.ok(v3.every((v) => /^I\d{2}$/.test(v.id)) && new Set(v3.map((v) => v.id)).size === 3);
+  // A new prompt whose input has the title of a library entry is linked to it.
+  const p4 = uid();
+  await push([{ entity: 'prompts', op: 'create', id: p4, data: { project_id: pa, title: 'Hook', content: 'Hook for {audience}' } }]);
+  assert.equal((await get(p4)).vars[0].list_id, l1);
+  // Search finds prompts by ID.
+  const sr = await call('GET', `/api/search?q=PR${ca}01`);
+  assert.ok(JSON.stringify(sr.json).includes(p1), 'search by prompt id');
+
+  // Backfill: rows from before ids existed get them (in creation order), counters never go backwards.
+  await q.run(`UPDATE prompts SET code=NULL, variables=? WHERE id=?`, JSON.stringify([{ name: 'Topic', required: true }]), p4);
+  const { backfillCodes } = await import('../server/codes');
+  await backfillCodes();
+  const b4 = await get(p4);
+  assert.equal(b4.code, `PR${ca}05`, 'new number, never a reused one');
+  assert.equal(b4.vars[0].id, 'I02', 'input numbers are never reused either');
+  assert.equal(((await q.get(`SELECT COUNT(*) AS n FROM prompts WHERE code IS NULL`)) as any).n, 0);
+
+  // Two-sheet Excel import: new prompts by reference (P01 …), inputs joined by Prompt ID, options → Input Library, update by permanent ID.
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Prompts');
+  ws.addRow(['Prompt ID', 'Prompt Title', 'Prompt Content', 'Prompt Type', 'Description', 'Tags', 'Collection', 'Sequence']);
+  ws.addRow(['P01', 'Intro', 'Write an intro about {Topic}.', 'Mandatory', '', '', '', '']);
+  ws.addRow(['p02', 'Outro', 'Write an outro.', '', '', '', '', '']);
+  ws.addRow([`PR${ca}01`, 'Blog outline v2', 'Outline a blog about {Topic}. Add {Keyword}.', '', '', '', '', '']);
+  const wi = wb.addWorksheet('Inputs');
+  wi.addRow(['Prompt ID', 'Input Title', 'Required', 'Description', 'Options', 'Allow Other Value']);
+  wi.addRow(['P01', 'Topic', 'Yes', 'What it is about', '', '']);
+  wi.addRow(['P01, P02', 'Audience', 'No', '', 'Developers\nMarketers', 'No']);
+  wi.addRow(['P02', 'Length', 'maybe', '', 'Short; Long', '']);
+  wi.addRow(['P09', 'Lost', '', '', '', '']);
+  wi.addRow([`PR${ca}01`, 'Keyword', 'No', '', '', '']);
+  const m = multipart({ destination: 'project', project_id: pa, default_type: 'optional' }, { name: 'prompts-filled.xlsx', content: Buffer.from(await wb.xlsx.writeBuffer()) });
+  const pr = (await app.inject({ method: 'POST', url: '/api/import/preview', payload: m.payload, headers: { ...m.headers, cookie, 'x-ppm-csrf': csrf } })).json();
+  assert.deepEqual(pr.rows.map((r: any) => [r.ref, r.status]), [['P01', 'ok'], ['P02', 'ok'], [`PR${ca}01`, 'existing']], JSON.stringify(pr));
+  assert.equal(pr.rows[2].existingId, p1);
+  assert.match(pr.notices.join(' '), /P09/);
+  assert.deepEqual(pr.rows[0].variables.map((v: any) => [v.name, v.required, v.options ?? null, v.allowCustom ?? null]), [['Topic', true, null, null], ['Audience', false, ['Developers', 'Marketers'], false]]);
+  assert.deepEqual(pr.rows[1].variables.map((v: any) => v.name), ['Audience', 'Length']);
+  assert.match(pr.rows[1].warnings.join(' '), /Required should be Yes or No/);
+  const cm = await call('POST', '/api/import/commit', { previewId: pr.previewId, decisions: { 4: 'update' } });
+  assert.equal(cm.json.imported, 2, JSON.stringify(cm.json));
+  assert.equal(cm.json.updated, 1);
+  assert.deepEqual(cm.json.codes.map((c: any) => [c.ref, c.code, c.action]), [['P01', `PR${ca}06`, 'created'], ['P02', `PR${ca}07`, 'created'], [`PR${ca}01`, `PR${ca}01`, 'updated']]);
+  assert.deepEqual(cm.json.inputLists, { created: 1, extended: 1 }, 'Length is new; Audience gains Marketers');
+  const aud = (await q.get(`SELECT options FROM input_lists WHERE id=?`, l1)) as any;
+  assert.deepEqual(JSON.parse(aud.options), ['Developers', 'Founders', 'Marketers']);
+  const intro = (await q.get(`SELECT variables FROM prompts WHERE code=?`, `PR${ca}06`)) as any;
+  assert.deepEqual(JSON.parse(intro.variables).map((v: any) => [v.name, v.id, v.list_id ?? null]), [['Topic', 'I01', null], ['Audience', 'I02', l1]]);
+  const upd = await get(p1);
+  assert.equal(((await q.get(`SELECT title, version_no FROM prompts WHERE id=?`, p1)) as any).title, 'Blog outline v2');
+  assert.deepEqual(upd.vars.map((v) => [v.name, v.id, v.required]), [['Topic', 'I01', true], ['Keyword', 'I04', false]], 'update keeps input ids');
+  // Export → Excel with both sheets and the permanent IDs (re-importable).
+  const ex = await call('GET', `/api/projects/${pa}/export-prompts?format=xlsx`);
+  const eb = new ExcelJS.Workbook(); await eb.xlsx.load(ex.raw.rawPayload as any);
+  const exPrompts = eb.getWorksheet('Prompts')!.getSheetValues().slice(2).map((r: any) => r[1]);
+  assert.ok(exPrompts.includes(`PR${ca}01`) && exPrompts.includes(`PR${ca}06`), JSON.stringify(exPrompts));
+  const exInputs = eb.getWorksheet('Inputs')!.getSheetValues().slice(2).map((r: any) => `${r[1]}|${r[2]}`);
+  assert.ok(exInputs.includes(`PR${ca}06|Audience`));
+  const ej = await call('GET', `/api/projects/${pa}/export-prompts?format=json`);
+  assert.ok(ej.json.prompts.some((p: any) => p.id === `PR${ca}06` && p.inputs.some((i: any) => i.id === `PR${ca}06@I02` && i.options.includes('Marketers'))));
 });
 
 test('duplicate project copies the hierarchy', async () => {

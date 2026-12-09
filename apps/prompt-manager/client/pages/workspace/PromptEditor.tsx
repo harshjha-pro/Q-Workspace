@@ -6,16 +6,16 @@ import { promptsOf, registerTags } from '../../lib/data';
 import { useIsMobile } from '../../lib/util';
 import { mergeVariableMeta } from '../../../shared/variables';
 import { Button, Card, Field, Input, Textarea, IconButton } from '../../components/ui';
-import { TagInput, VariableMetaEditor, PromptText } from '../../components/domain';
+import { TagInput, VariableMetaEditor, PromptText, CodeChip } from '../../components/domain';
 import { confirmDialog, toast } from '../../components/overlay';
 import { useWs } from './Workspace';
 import { usePageMeta } from '../../layout/AppShell';
 import type { PromptType, VariableMeta } from '../../../shared/schema';
 
 /** Shared editor for project prompts and library templates. */
-export function PromptForm({ initial, onSave, onCancel, kind, saveLabel }: {
+export function PromptForm({ initial, onSave, onCancel, kind, saveLabel, code }: {
   initial: { title: string; content: string; description: string; purpose: string; type: PromptType; tags: string[]; instructions: string; variables: VariableMeta[] };
-  onSave: (v: typeof initial & { note: string }) => void; onCancel: () => void; kind: 'prompt' | 'template'; saveLabel: string;
+  onSave: (v: typeof initial & { note: string }) => void; onCancel: () => void; kind: 'prompt' | 'template'; saveLabel: string; code?: string | null;
 }) {
   const mobile = useIsMobile();
   const [v, setV] = useState(initial);
@@ -80,7 +80,7 @@ export function PromptForm({ initial, onSave, onCancel, kind, saveLabel }: {
       </Card>
       <Card pad className="col gap-12">
         <div className="row between row-wrap"><h3>Inputs</h3><span className="tiny muted">Fields to fill each time the prompt is used</span></div>
-        <VariableMetaEditor meta={meta} onChange={(m) => set('variables', m)} onInsert={insertInput} />
+        <VariableMetaEditor meta={meta} onChange={(m) => set('variables', m)} onInsert={insertInput} ownerCode={code} />
       </Card>
       <Card pad className="col gap-16">
         <h3>Organisation</h3>
@@ -115,8 +115,8 @@ export default function PromptEditorPage() {
     : { title: '', content: '', description: '', purpose: '', type: (store.all('prompts').length ? 'optional' : 'mandatory') as PromptType, tags: [], instructions: '', variables: [] };
   return (
     <div style={{ maxWidth: 880 }}>
-      {!mobile && <div className="row between" style={{ marginBottom: 12 }}><h2>{editing ? `Edit “${editing.title}”` : 'Add prompt'}</h2><IconButton label="Close" icon={<X />} onClick={() => nav(editing ? `${base}/prompts/${pid}` : `${base}/prompts`)} /></div>}
-      <PromptForm key={pid ?? 'new'} kind="prompt" initial={initial} saveLabel={editing ? 'Save changes' : 'Save prompt'}
+      {!mobile && <div className="row between" style={{ marginBottom: 12 }}><h2>{editing ? <>Edit “{editing.title}”{editing.code && <CodeChip code={editing.code} />}</> : 'Add prompt'}</h2><IconButton label="Close" icon={<X />} onClick={() => nav(editing ? `${base}/prompts/${pid}` : `${base}/prompts`)} /></div>}
+      <PromptForm key={pid ?? 'new'} kind="prompt" code={editing?.code} initial={initial} saveLabel={editing ? 'Save changes' : 'Save prompt'}
         onCancel={() => nav(editing ? `${base}/prompts/${pid}` : `${base}/prompts`)}
         onSave={({ note, ...v }) => {
           registerTags(v.tags);

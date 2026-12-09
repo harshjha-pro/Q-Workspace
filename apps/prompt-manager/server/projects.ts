@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
-import Papa from 'papaparse';
 import { q, uuid, UUID_RE, getRow, insertRow, fromDb, getSettings, setSetting, SETTING_DEFAULTS, now, type Settings } from './db';
 import { createRecord, updateRecord, MutationError } from './sync';
 import { logActivity } from './activity';
 import { reindex } from './search';
-import { fillVariables } from '../shared/variables';
-import { ENTITIES, ENTITY_NAMES, type Prompt, type Project, type Template, type FileRec, type FileVersion } from '../shared/schema';
+import { fillVariables, inputKey } from '../shared/variables';
+import { fullInputId } from '../shared/codes';
+import { promptWorkbook, TEMPLATE_HELP } from './import';
+import { ENTITIES, ENTITY_NAMES, type Prompt, type Project, type Template, type FileRec, type FileVersion, type VariableMeta } from '../shared/schema';
 import { storageInfo, startMigration } from './storage';
 import { config, s3Configured } from './config';
 
@@ -217,7 +218,7 @@ export async function projectRoutes(app: FastifyInstance) {
   /** Export a project's prompts in the bulk-import format (round-trippable). */
   app.get('/api/projects/:id/export-prompts', async (req, reply) => {
     const { id } = req.params as { id: string };
-    const format = (req.query as any).format === 'csv' ? 'csv' : 'json';
+    const format = (req.query as any).format === 'json' ? 'json' : 'xlsx';
     const project = await getRow<Project>('projects', id);
     if (!project) return reply.code(404).send({ error: 'Not found' });
     const prompts = (await q.all(`SELECT * FROM prompts WHERE project_id=? AND deleted=0 ORDER BY sort`, id)).map((r: any) => fromDb<Prompt>('prompts', r)!);
@@ -225,13 +226,24 @@ export async function projectRoutes(app: FastifyInstance) {
     for (const c of await q.all<any>(`SELECT id, name FROM collections WHERE project_id=? AND deleted=0`, id)) {
       (await q.all<any>(`SELECT prompt_id FROM collection_steps WHERE collection_id=? AND deleted=0 ORDER BY sort`, c.id)).forEach((s, i) => { if (!stepInfo.has(s.prompt_id)) stepInfo.set(s.prompt_id, { c: c.name, s: i + 1 }); });
     }
-    const rows = prompts.map((p) => ({ title: p.title, content: p.content, type: p.type, description: p.description, tags: p.tags, collection: stepInfo.get(p.id)?.c ?? '', sequence: stepInfo.get(p.id)?.s ?? null, variables: p.variables.map((v) => v.name + (v.required ? '' : '?')) }));
+    const lists = new Map((await q.all<any>(`SELECT id, name, options, allow_custom FROM input_lists WHERE deleted=0`)).map((l) => [l.id, l]));
+    const byName = new Map([...lists.values()].map((l) => [inputKey(l.name), l]));
+    const listOf = (v: VariableMeta) => (v.list_id === 'none' ? undefined : (v.list_id && lists.get(v.list_id)) || byName.get(inputKey(v.name)));
+    const optionsOf = (l: any): string[] => { try { return l ? JSON.parse(l.options || '[]') : []; } catch { return []; } };
+    const rows = prompts.map((p) => ({
+      id: p.code, title: p.title, content: p.content, type: p.type, description: p.description, tags: p.tags, collection: stepInfo.get(p.id)?.c ?? '', sequence: stepInfo.get(p.id)?.s ?? null,
+      inputs: p.variables.map((v) => { const l = listOf(v); return { id: fullInputId(p.code, v.id) || null, title: v.name, required: v.required, description: v.description || '', in_text: !v.declared, options: optionsOf(l), allow_other_value: l ? !!Number(l.allow_custom) : null, input_library_id: l?.code ?? null }; }),
+    }));
     const safe = project.name.replace(/[^\w-]+/g, '-').slice(0, 60);
-    if (format === 'csv') {
-      const csv = Papa.unparse([['Prompt Title', 'Prompt Content', 'Prompt Type', 'Description', 'Tags', 'Collection', 'Sequence', 'Variables'],
-        ...rows.map((r) => [r.title, r.content, r.type === 'mandatory' ? 'Mandatory' : 'Optional', r.description, r.tags.join(','), r.collection, r.sequence ?? '', r.variables.join(',')])], { newline: '\r\n' });
-      reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', `attachment; filename="${safe}-prompts.csv"`);
-      return reply.send('﻿' + csv);
+    if (format === 'xlsx') {
+      const yn = (b: boolean | null) => (b == null ? '' : b ? 'Yes' : 'No');
+      const body = await promptWorkbook(
+        rows.map((r) => [r.id ?? '', r.title, r.content, r.type === 'mandatory' ? 'Mandatory' : 'Optional', r.description, r.tags.join(','), r.collection, r.sequence ?? '']),
+        rows.flatMap((r) => r.inputs.map((i) => [r.id ?? '', i.title, yn(i.required), i.description, i.options.join('\n'), i.options.length ? yn(i.allow_other_value) : ''])),
+        [`Prompts of "${project.name}"${project.code ? ` (project ${project.code})` : ''}, exported ${now().slice(0, 10)}.`, 'Edit and import this file again (Bulk import) to update these prompts: rows keep their Prompt ID, and during import you choose to update or skip each one.', '', ...TEMPLATE_HELP],
+      );
+      reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').header('Content-Disposition', `attachment; filename="${safe}-prompts.xlsx"`);
+      return reply.send(body);
     }
     reply.header('Content-Type', 'application/json').header('Content-Disposition', `attachment; filename="${safe}-prompts.json"`);
     return reply.send(JSON.stringify({ prompts: rows }, null, 2));

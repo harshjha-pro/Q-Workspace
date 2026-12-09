@@ -2,12 +2,13 @@ import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { diffWords, diffLines } from 'diff';
 import {
   Folder, Briefcase, BarChart3, Rocket, Lightbulb, Target, BookOpen, Megaphone, DollarSign, Users, FlaskConical, Globe, Layers, Sparkles,
-  FileText, FileSpreadsheet, Presentation, Image as ImageIcon, FileType2, FileCode2, X, Plus, Check, Upload, Trash2, ListChecks, ListPlus,
+  FileText, FileSpreadsheet, Presentation, Image as ImageIcon, FileType2, FileCode2, X, Plus, Check, Upload, Trash2, ListChecks, Copy as CopyIcon,
 } from 'lucide-react';
 import { Button, Field, Input, Textarea, Select, Segmented, Switch, Chip } from './ui';
 import { Modal, toast } from './overlay';
 import { cx } from '../lib/util';
-import { allTags, registerTags, topProjects, subprojectsOf, inputListFor, inputLists } from '../lib/data';
+import { allTags, registerTags, topProjects, subprojectsOf, inputListOf, inputLists } from '../lib/data';
+import { fullInputId } from '../../shared/codes';
 import { store, useStoreVersion } from '../lib/store';
 import { InputChoice, InputListModal } from './inputLists';
 import { humanizeVariable } from '../../shared/variables';
@@ -99,6 +100,18 @@ export function PromptText({ content, values, className }: { content: string; va
   return <div className={cx('prompt-text', className)}>{parts}</div>;
 }
 
+/** A permanent ID (PRAA01, TP001, IN003, AA) as a small chip; with `copy`, clicking copies it. */
+export function CodeChip({ code, copy, title }: { code: string | null | undefined; copy?: boolean; title?: string }) {
+  if (!code) return null;
+  if (!copy) return <span className="code-chip" title={title ?? 'Permanent ID'}>{code}</span>;
+  return (
+    <button type="button" className="code-chip copyable" title={`${title ?? 'Permanent ID'} — click to copy`}
+      onClick={(e) => { e.stopPropagation(); e.preventDefault(); void navigator.clipboard?.writeText(code).then(() => toast.success(`Copied ${code}`), () => toast.error('Could not copy')); }}>
+      {code}<CopyIcon aria-hidden />
+    </button>
+  );
+}
+
 export function VariableForm({ meta, values, onChange, compact }: { meta: VariableMeta[]; values: Record<string, string>; onChange: (v: Record<string, string>) => void; compact?: boolean }) {
   const uid = useId();
   useStoreVersion(); // drop-downs follow Input Library edits
@@ -107,7 +120,7 @@ export function VariableForm({ meta, values, onChange, compact }: { meta: Variab
     <div className={cx('grid', !compact && 'grid-2')} style={{ gap: 12 }}>
       {meta.map((m) => {
         const long = (values[m.name] || '').length > 60;
-        const list = inputListFor(m.name);
+        const list = inputListOf(m);
         const id = `${uid}-${m.name}`;
         const set = (v: string) => onChange({ ...values, [m.name]: v });
         return (
@@ -126,7 +139,7 @@ export function VariableForm({ meta, values, onChange, compact }: { meta: Variab
  * Inputs editor. Inputs can be added by title (e.g. "Company name") or come from {placeholders} in the text.
  * Declared inputs not placed in the text are appended to the end of the completed prompt.
  */
-export function VariableMetaEditor({ meta, onChange, onInsert }: { meta: VariableMeta[]; onChange: (m: VariableMeta[]) => void; onInsert?: (name: string) => void }) {
+export function VariableMetaEditor({ meta, onChange, onInsert, ownerCode }: { meta: VariableMeta[]; onChange: (m: VariableMeta[]) => void; onInsert?: (name: string) => void; ownerCode?: string | null }) {
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const add = () => {
@@ -138,7 +151,7 @@ export function VariableMetaEditor({ meta, onChange, onInsert }: { meta: Variabl
     setDraft(''); setErr(null);
   };
   const set = (i: number, patch: Partial<VariableMeta>) => onChange(meta.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const [listModal, setListModal] = useState<{ list?: InputList; name: string } | null>(null);
+  const [listModal, setListModal] = useState<{ list?: InputList; name: string; index: number } | null>(null);
   const dl = useId();
   useStoreVersion();
   const library = inputLists();
@@ -152,9 +165,21 @@ export function VariableMetaEditor({ meta, onChange, onInsert }: { meta: Variabl
               <span className="strong truncate">{humanizeVariable(m.name)}</span>
               <span className="badge">{m.declared ? 'Input' : 'In text'}</span>
             </div>
-            {(() => { const l = inputListFor(m.name); return l
-              ? <Button size="sm" variant="ghost" className="input-dd" icon={<ListChecks />} title="Edit the drop-down options (Input Library)" onClick={() => setListModal({ list: l, name: l.name })}>Drop-down · {l.options.length}</Button>
-              : <Button size="sm" variant="ghost" className="input-dd" icon={<ListPlus />} title="Pick this input from a list of options" onClick={() => setListModal({ name: m.name })}>Add drop-down</Button>; })()}
+            <span className="tiny faint mono" title={m.id ? 'Permanent ID of this input' : 'The ID is given when the prompt is saved'}>{fullInputId(ownerCode, m.id) || m.id || 'New input'}</span>
+            {(() => {
+              const l = inputListOf(m);
+              return (
+                <div className="row gap-4 input-dd-row">
+                  <Select className="input-dd-select" aria-label={`Drop-down for ${m.name}`} value={l ? l.id : 'none'}
+                    onChange={(e) => { const v = e.target.value; if (v === '__new') setListModal({ name: m.name, index: i }); else set(i, { list_id: v }); }}>
+                    <option value="none">No drop-down</option>
+                    {library.map((x) => <option key={x.id} value={x.id}>{x.code ? `${x.code} · ` : ''}{x.name} ({x.options.length})</option>)}
+                    <option value="__new">+ New drop-down…</option>
+                  </Select>
+                  {l && <Button size="sm" variant="ghost" className="input-dd" icon={<ListChecks />} title={`Edit the options of “${l.name}” (Input Library)`} aria-label={`Edit options of ${l.name}`} onClick={() => setListModal({ list: l, name: l.name, index: i })} />}
+                </div>
+              );
+            })()}
           </div>
           <Input className="grow" style={{ flex: '1 1 180px' }} placeholder="Help text (optional)" value={m.description || ''} onChange={(e) => set(i, { description: e.target.value })} />
           <div className="row gap-4">
@@ -170,8 +195,9 @@ export function VariableMetaEditor({ meta, onChange, onInsert }: { meta: Variabl
       </div>
       {library.length > 0 && <datalist id={dl}>{library.map((l) => <option key={l.id} value={l.name}>{`${l.options.length} options`}</option>)}</datalist>}
       {err && <p className="tiny danger-text">{err}</p>}
-      <p className="tiny faint">Inputs written in the text as {'{Title}'} are filled in place. Other inputs are added at the end of the completed prompt as an “Inputs” list. Inputs with the same title as one in the Input Library are filled from its drop-down.</p>
-      <InputListModal open={!!listModal} onClose={() => setListModal(null)} list={listModal?.list} defaultName={listModal?.name} />
+      <p className="tiny faint">Inputs written in the text as {'{Title}'} are filled in place. Other inputs are added at the end of the completed prompt as an “Inputs” list. Choose a drop-down from the Input Library to pick the value from a list; inputs with the same title as a library entry use it automatically.</p>
+      <InputListModal open={!!listModal} onClose={() => setListModal(null)} list={listModal?.list} defaultName={listModal?.name}
+        onSaved={(l) => { if (listModal && !listModal.list) set(listModal.index, { list_id: l.id }); }} />
     </div>
   );
 }

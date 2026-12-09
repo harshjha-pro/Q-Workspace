@@ -6,7 +6,7 @@ import { getProject, parentOf, projectCounts, subprojectsOf, promptsOf, collecti
 import { useIsMobile } from '../../lib/util';
 import { Card, EmptyState, ButtonLink, StatusBadge, Tags, FavStar, IconButton, Button } from '../../components/ui';
 import { ActionMenu } from '../../components/overlay';
-import { ProjectIcon } from '../../components/domain';
+import { ProjectIcon, CodeChip } from '../../components/domain';
 import { ProjectMenu } from '../../components/projectActions';
 import { usePageMeta } from '../../layout/AppShell';
 import { STATUS_LABEL, type Project, type Status } from '../../../shared/schema';
@@ -60,7 +60,7 @@ export default function Workspace() {
           <ProjectIcon project={project} size="lg" />
           <div className="grow">
             {parent && <Link to={`/p/${parent.id}`} className="small muted">{parent.name} ›</Link>}
-            <div className="row gap-4 row-wrap"><h1 className="truncate" style={{ fontSize: mobile ? 21 : 26 }}>{project.name}</h1>{project.archived && <span className="badge">Archived</span>}</div>
+            <div className="row gap-4 row-wrap"><h1 className="truncate" style={{ fontSize: mobile ? 21 : 26 }}>{project.name}</h1><CodeChip code={project.code} copy title="Project ID (prompt IDs start with PR + this)" />{project.archived && <span className="badge">Archived</span>}</div>
             <div className="row row-wrap mt-8">
               <ActionMenu title="Status" items={(['not_started', 'in_progress', 'completed'] as Status[]).map((s) => ({ label: STATUS_LABEL[s], onClick: () => store.update('projects', project.id, { status: s }) }))}
                 trigger={(t) => <button {...t} style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer' }} aria-label="Change status"><StatusBadge status={project.status} /></button>} />

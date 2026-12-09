@@ -22,9 +22,9 @@ export async function reindex(entity: EntityName, id: string) {
   if (!r || r.deleted) return;
   const tags = (r.tags || []).join(' ');
   switch (kind) {
-    case 'project': return writeIndex(kind, id, id, r.updated_at, r.name, [r.description, tags].join('\n'));
-    case 'prompt': return writeIndex(kind, id, r.project_id, r.updated_at, r.title, [r.content, r.description, r.purpose, r.instructions, tags].join('\n'));
-    case 'template': return writeIndex(kind, id, null, r.updated_at, r.title, [r.content, r.description, r.purpose, r.instructions, tags].join('\n'));
+    case 'project': return writeIndex(kind, id, id, r.updated_at, r.name, [r.code, r.description, tags].join('\n'));
+    case 'prompt': return writeIndex(kind, id, r.project_id, r.updated_at, r.title, [r.code, r.content, r.description, r.purpose, r.instructions, tags].join('\n'));
+    case 'template': return writeIndex(kind, id, null, r.updated_at, r.title, [r.code, r.content, r.description, r.purpose, r.instructions, tags].join('\n'));
     case 'collection': return writeIndex(kind, id, r.project_id, r.updated_at, r.name, r.description || '');
     case 'note': return writeIndex(kind, id, r.project_id, r.updated_at, r.title, r.body || '');
     case 'task': return writeIndex(kind, id, r.project_id, r.updated_at, r.title, r.description || '');

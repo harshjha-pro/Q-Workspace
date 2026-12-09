@@ -5,13 +5,14 @@ import {
   FileText, ListOrdered, Tag as TagIcon, CheckCircle2, Circle, RotateCcw, GitCompare, Eye, PackageOpen, ArrowUpDown, X,
 } from 'lucide-react';
 import { store, useStoreVersion } from '../../lib/store';
-import { promptsOf, collectionsOf, stepsOf, versionsOfPrompt, getProject, projectLabel, registerTags, inputListFor } from '../../lib/data';
+import { promptsOf, collectionsOf, stepsOf, versionsOfPrompt, getProject, projectLabel, registerTags, inputListOf } from '../../lib/data';
+import { fullInputId } from '../../../shared/codes';
 import { api } from '../../lib/api';
 import { copyText, matches, timeAgo, formatDateTime, useIsMobile, plural, cx } from '../../lib/util';
 import { fillVariables, fillPrompt, withAppendedInputs, missingRequired, humanizeVariable } from '../../../shared/variables';
 import { Button, IconButton, Card, CardHead, EmptyState, SearchBox, TypeBadge, Tags, Segmented, Field, Select, Input, Tabs, Chip, ButtonLink } from '../../components/ui';
 import { ActionMenu, Modal, confirmDialog, toast } from '../../components/overlay';
-import { PromptText, VariableForm, DiffView, ProjectSelect } from '../../components/domain';
+import { PromptText, VariableForm, DiffView, ProjectSelect, CodeChip } from '../../components/domain';
 import { useWs } from './Workspace';
 import { usePageMeta } from '../../layout/AppShell';
 import type { Prompt, PromptVersion } from '../../../shared/schema';
@@ -41,7 +42,7 @@ export default function PromptsPage() {
     if (filter.kind === 'optional' && p.type !== 'optional') return false;
     if (filter.kind === 'tag' && !p.tags.includes(filter.value!)) return false;
     if (filter.kind === 'collection' && !inCollection(filter.value!).has(p.id)) return false;
-    return matches(q, p.title, p.content, p.description, p.tags, p.purpose);
+    return matches(q, p.code ?? '', p.title, p.content, p.description, p.tags, p.purpose);
   });
   const selected = pid ? store.get('prompts', pid) : undefined;
   useEffect(() => { if (q) params.set('q', q); else params.delete('q'); setParams(params, { replace: true }); }, [q]);
@@ -113,7 +114,7 @@ export default function PromptsPage() {
                 onClick={() => !reorder && nav(`${base}/prompts/${p.id}`)} role="link" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' && !reorder) nav(`${base}/prompts/${p.id}`); }} style={{ cursor: reorder ? 'default' : 'pointer' }}>
                 {reorder && !mobile && <span className="drag-handle" aria-hidden><GripVertical style={{ width: 16 }} /></span>}
                 <div className="grow">
-                  <div className="row gap-4"><span className="strong truncate">{p.title}</span></div>
+                  <div className="row gap-4"><span className="strong truncate">{p.title}</span><CodeChip code={p.code} /></div>
                   <div className="meta truncate">{p.description || p.content.replace(/\s+/g, ' ').slice(0, 140)}</div>
                   <div className="row gap-4 mt-4 row-wrap"><TypeBadge type={p.type} />{p.variables.length > 0 && <span className="badge badge-outline">{plural(p.variables.length, 'input')}</span>}<Tags tags={p.tags} max={2} />{store.isLocal('prompts', p.id) && <span className="badge badge-warning">Not synced</span>}</div>
                 </div>
@@ -241,7 +242,7 @@ export function PromptDetail({ prompt: p, embedded }: { prompt: Prompt; embedded
     <Card className="col" style={{ gap: 0 }}>
       <div className="card-head" style={{ alignItems: 'flex-start' }}>
         <div className="col gap-4" style={{ minWidth: 0 }}>
-          <h2 style={{ fontSize: 17 }}>{p.title}</h2>
+          <h2 style={{ fontSize: 17 }}>{p.title}<CodeChip code={p.code} copy title="Prompt ID" /></h2>
           <div className="row gap-4 row-wrap"><TypeBadge type={p.type} /><span className="tiny muted">v{p.version_no} · updated {timeAgo(p.updated_at)}</span></div>
         </div>
         <div className="row gap-4">
@@ -273,7 +274,7 @@ export function PromptDetail({ prompt: p, embedded }: { prompt: Prompt; embedded
             <Detail label="Purpose / intended use" value={p.purpose} />
             <Detail label="Additional instructions" value={p.instructions} />
             <Detail label="Tags" value={p.tags.length ? <Tags tags={p.tags} max={20} /> : ''} />
-            <Detail label="Inputs" value={p.variables.length ? <div className="col gap-4">{p.variables.map((v) => <div key={v.name} className="row gap-8 row-wrap"><span className="strong small">{humanizeVariable(v.name)}</span><span className="tiny">{v.required ? 'Required' : 'Optional'}</span>{inputListFor(v.name) && <span className="tiny muted">· drop-down ({inputListFor(v.name)!.options.length} options)</span>}{v.description && <span className="tiny muted">— {v.description}</span>}</div>)}</div> : ''} />
+            <Detail label="Inputs" value={p.variables.length ? <div className="col gap-4">{p.variables.map((v) => <div key={v.name} className="row gap-8 row-wrap"><span className="strong small">{humanizeVariable(v.name)}</span>{fullInputId(p.code, v.id) && <CodeChip code={fullInputId(p.code, v.id)} copy title="Input ID" />}<span className="tiny">{v.required ? 'Required' : 'Optional'}</span>{inputListOf(v) && <span className="tiny muted">· drop-down {inputListOf(v)!.code ?? ''} “{inputListOf(v)!.name}” ({inputListOf(v)!.options.length} options)</span>}{v.description && <span className="tiny muted">— {v.description}</span>}</div>)}</div> : ''} />
             <Detail label="Collections" value={store.all('collection_steps').filter((s) => s.prompt_id === p.id).map((s) => store.get('collections', s.collection_id)).filter(Boolean).map((c) => <Link key={c!.id} to={`/p/${c!.project_id}/collections/${c!.id}`} className="tag">{c!.name}</Link>)} />
             <Detail label="Location" value={projectLabel(p.project_id)} />
             {p.source_template_id && <Detail label="Created from template" value={store.get('templates', p.source_template_id)?.title ?? 'Deleted template'} />}

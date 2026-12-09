@@ -1,21 +1,31 @@
 import type { FastifyInstance } from 'fastify';
 import Papa from 'papaparse';
 import { q, uuid, UUID_RE, getRow, insertRow, now } from './db';
-import { createRecord } from './sync';
+import { createRecord, updateRecord } from './sync';
 import { logActivity } from './activity';
 import { assembleUpload } from './files';
 import fsp from 'node:fs/promises';
-import { detectVariables } from '../shared/variables';
+import { detectVariables, cleanInputName, cleanOptions, inputKey } from '../shared/variables';
+import { normCode, PROMPT_CODE_RE } from '../shared/codes';
+import { INPUT_OPTIONS_MAX, INPUT_OPTION_LEN } from '../shared/schema';
 
 type PType = 'mandatory' | 'optional';
-interface RawRec { title?: unknown; content?: unknown; type?: unknown; description?: unknown; tags?: unknown; collection?: unknown; sequence?: unknown; variables?: unknown; inputs?: unknown }
+interface RawRec { ref?: unknown; title?: unknown; content?: unknown; type?: unknown; description?: unknown; tags?: unknown; collection?: unknown; sequence?: unknown; variables?: unknown; inputs?: unknown }
+export interface PreviewInput { name: string; required: boolean; description?: string; declared?: boolean; options?: string[]; allowCustom?: boolean | null }
 export interface PreviewRow {
   row: number; title: string; content: string; type: PType; typeFromFile: boolean; description: string; tags: string[];
-  collection: string; sequence: number | null; variables: { name: string; required: boolean; description?: string; declared?: boolean }[];
-  status: 'ok' | 'error' | 'duplicate'; errors: string[]; warnings: string[]; duplicateOf?: string;
+  collection: string; sequence: number | null; variables: PreviewInput[];
+  /** Prompt ID as written in the file (P01, PRAA01, …; empty when not given). */
+  ref: string;
+  /** 'existing' = the Prompt ID belongs to a prompt that is already in the destination (update or skip). */
+  status: 'ok' | 'error' | 'duplicate' | 'existing'; errors: string[]; warnings: string[]; duplicateOf?: string;
+  existingId?: string; existingTitle?: string;
 }
+/** One row of the "Inputs" sheet. */
+interface RawInput { row: number; refs: string[]; name: unknown; required: unknown; description: unknown; options: string[]; allow: unknown }
 
 const ALIASES: Record<keyof RawRec, string[]> = {
+  ref: ['promptid', 'id', 'promptcode', 'code', 'ref', 'templateid', 'promptref'],
   title: ['prompttitle', 'title', 'name', 'promptname'],
   content: ['promptcontent', 'content', 'prompt', 'text', 'body', 'prompttext'],
   type: ['prompttype', 'type', 'classification', 'class'],
@@ -42,43 +52,113 @@ function mapHeaders(headers: string[]) {
   return map;
 }
 
-const INPUT_HEADERS = ['Input 1 Title', 'Input 2 Title', 'Input 3 Title'];
-/** The one import template (Excel). Only Prompt Title and Prompt Content are required. */
-export const TEMPLATE_HEADERS = ['Prompt Title', 'Prompt Content', 'Prompt Type', 'Description', 'Tags', 'Collection', 'Sequence', ...INPUT_HEADERS];
+/** The one import template (Excel): a "Prompts" sheet and an "Inputs" sheet joined by Prompt ID. */
+export const TEMPLATE_HEADERS = ['Prompt ID', 'Prompt Title', 'Prompt Content', 'Prompt Type', 'Description', 'Tags', 'Collection', 'Sequence'];
+export const TEMPLATE_INPUT_HEADERS = ['Prompt ID', 'Input Title', 'Required', 'Description', 'Options', 'Allow Other Value'];
 export const TEMPLATE_FILE = 'prompt-import-template.xlsx';
 const TEMPLATE_SAMPLE = [
-  ['Market Research', 'Conduct detailed market research for {Company name}. Cover market size, growth and key customer segments.', 'Mandatory', 'Market analysis', 'research,market', 'Business Research', 1, 'Company name', 'Industry', 'Region'],
-  ['Competitor Analysis', 'Identify and compare the five most important competitors. Summarise each in a table.', 'Mandatory', 'Competitor research', 'competitors,research', 'Business Research', 2, 'Company name', 'Industry', ''],
-  ['SWOT Analysis', 'Prepare a SWOT analysis for {Company name}.\nInclude:\n- Strengths\n- Weaknesses\n- Opportunities\n- Threats', 'Optional', 'Strategic analysis', 'strategy,swot', 'Business Research', 3, 'Company name', 'Time horizon?', ''],
+  ['P01', 'Market Research', 'Conduct detailed market research for {Company name} in the {Industry} industry. Cover market size, growth and key customer segments.', 'Mandatory', 'Market analysis', 'research,market', 'Business Research', 1],
+  ['P02', 'Competitor Analysis', 'Identify and compare the five most important competitors of {Company name}. Summarise each in a table.', 'Mandatory', 'Competitor research', 'competitors,research', 'Business Research', 2],
+  ['P03', 'SWOT Analysis', 'Prepare a SWOT analysis for {Company name}.\nInclude:\n- Strengths\n- Weaknesses\n- Opportunities\n- Threats', 'Optional', 'Strategic analysis', 'strategy,swot', 'Business Research', 3],
+];
+const TEMPLATE_INPUT_SAMPLE = [
+  ['P01', 'Company name', 'Yes', 'Legal or brand name', '', ''],
+  ['P01', 'Industry', 'Yes', '', 'SaaS\nRetail\nHealthcare\nFinancial services', 'Yes'],
+  ['P01', 'Region', 'No', 'Leave empty for a global view', 'North America; Europe; Asia Pacific', 'Yes'],
+  ['P02', 'Company name', 'Yes', '', '', ''],
+  ['P03', 'Company name', 'Yes', '', '', ''],
+  ['P03', 'Time horizon', 'No', '', '1 year; 3 years; 5 years', 'No'],
 ];
 
-async function buildTemplate(): Promise<{ body: Buffer; mime: string; name: string }> {
+function styleSheet(ws: any, widths: number[]) {
+  ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000000' } };
+  widths.forEach((w, i) => { const c = ws.getColumn(i + 1); c.width = w; c.alignment = { wrapText: true, vertical: 'top' }; });
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+}
+
+/** Write the Prompts + Inputs workbook (the import template, and the project export which can be re-imported). */
+export async function promptWorkbook(prompts: unknown[][], inputs: unknown[][], help: string[]): Promise<Buffer> {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Prompts');
   ws.addRow(TEMPLATE_HEADERS);
-  TEMPLATE_SAMPLE.forEach((r) => ws.addRow(r));
-  ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000000' } };
-  ws.columns.forEach((c, i) => { c.width = i === 1 ? 70 : i === 0 ? 28 : 20; c.alignment = { wrapText: true, vertical: 'top' }; });
-  ws.views = [{ state: 'frozen', ySplit: 1 }];
-  (ws as any).dataValidations?.add?.('C2:C5000', { type: 'list', allowBlank: true, formulae: ['"Mandatory,Optional"'] });
-  const help = wb.addWorksheet('How to use');
-  const lines = [
-    'Fill one prompt per row on the "Prompts" sheet. Keep the header row. Delete the example rows.',
-    'Required: Prompt Title and Prompt Content. Every other column is optional and can be left empty.',
-    'Line breaks inside a cell are kept.',
-    'Inputs: put each input title (e.g. "Company name", "Industry") in its own "Input N Title" column. Add more columns at the end (Input 4 Title, Input 5 Title, …) if needed.',
-    'To fill an input inside the text, write its title in braces, e.g. {Company name}. Inputs not written in the text are added at the end of the completed prompt.',
-    'Add ? after an input title to make it optional, e.g. "Region?".',
-    'Prompt Type: Mandatory or Optional. Leave blank to use the default you choose during import.',
-    'Tags: separate with commas. Collection: prompts with the same collection name are grouped into a workflow.',
-    'Sequence: a whole number setting the order inside the collection.',
-    'Existing prompts are never overwritten. Duplicates are shown for review before import.',
-  ];
-  lines.forEach((l) => help.addRow([l]));
-  help.getColumn(1).width = 110;
-  return { body: Buffer.from(await wb.xlsx.writeBuffer()), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: TEMPLATE_FILE };
+  prompts.forEach((r) => ws.addRow(r));
+  styleSheet(ws, [12, 28, 70, 14, 24, 20, 20, 10]);
+  (ws as any).dataValidations?.add?.('D2:D5000', { type: 'list', allowBlank: true, formulae: ['"Mandatory,Optional"'] });
+  const wi = wb.addWorksheet('Inputs');
+  wi.addRow(TEMPLATE_INPUT_HEADERS);
+  inputs.forEach((r) => wi.addRow(r));
+  styleSheet(wi, [14, 26, 11, 36, 44, 18]);
+  (wi as any).dataValidations?.add?.('C2:C20000', { type: 'list', allowBlank: true, formulae: ['"Yes,No"'] });
+  (wi as any).dataValidations?.add?.('F2:F20000', { type: 'list', allowBlank: true, formulae: ['"Yes,No"'] });
+  const hs = wb.addWorksheet('How to use');
+  help.forEach((l) => hs.addRow([l]));
+  hs.getColumn(1).width = 120;
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+export const TEMPLATE_HELP = [
+  'PROMPTS sheet: one prompt per row. Keep the header row. Delete the example rows.',
+  'Required: Prompt Title and Prompt Content. Every other column can be left empty. Line breaks inside a cell are kept.',
+  'Prompt ID: a short reference of your choice for each NEW prompt, e.g. P01, P02, P03. It links the prompt to its rows on the Inputs sheet. The app gives every imported prompt its permanent ID (e.g. PRAA01 = prompt 01 of project AA).',
+  'To update a prompt that is already in the app, put its permanent ID (e.g. PRAA01) in Prompt ID. During import you choose to update it (a new version is saved) or skip it.',
+  'To fill an input inside the text, write its title in braces, e.g. {Company name}. Inputs not written in the text are added at the end of the completed prompt.',
+  'Prompt Type: Mandatory or Optional. Leave blank to use the default you choose during import.',
+  'Tags: separate with commas. Collection: prompts with the same collection name are grouped into a workflow. Sequence: a whole number setting the order inside the collection.',
+  '',
+  'INPUTS sheet: one input per row. Prompt ID says which prompt it belongs to (the same reference as on the Prompts sheet). Several prompts can share an input: add one row per prompt, or list several Prompt IDs separated by commas.',
+  'Input Title: e.g. "Company name". Use the same title as {Company name} in the prompt text.',
+  'Required: Yes or No (empty = Yes).',
+  'Description: optional help text shown under the input.',
+  'Options (optional): the choices of a drop-down, one per line inside the cell (Alt+Enter, or Ctrl+Option+Enter on a Mac) or separated by semicolons ( ; ). They are saved to your Input Library and the input is linked to them.',
+  'Allow Other Value: Yes lets you type a value that is not in the list; No limits the input to the list (empty = Yes).',
+  'Each input gets a permanent ID after import, e.g. PRAA01@I01 (input 01 of prompt PRAA01).',
+  '',
+  'Existing prompts are never overwritten without your choice. Duplicates are shown for review before import.',
+];
+
+async function buildTemplate(): Promise<{ body: Buffer; mime: string; name: string }> {
+  return { body: await promptWorkbook(TEMPLATE_SAMPLE, TEMPLATE_INPUT_SAMPLE, TEMPLATE_HELP), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: TEMPLATE_FILE };
+}
+
+// ---------- Inputs sheet ----------
+const INPUT_SHEET_HEADERS: Record<'refs' | 'name' | 'required' | 'description' | 'options' | 'allow', string[]> = {
+  refs: ['promptid', 'promptids', 'prompt', 'promptcode', 'linktopromptids', 'linktoprompts', 'linkedprompts', 'prompts', 'promptref', 'id'],
+  name: ['inputtitle', 'input', 'inputname', 'title', 'name', 'field', 'variable'],
+  required: ['required', 'mandatory', 'isrequired'],
+  description: ['description', 'helptext', 'help', 'hint', 'notes'],
+  options: ['options', 'values', 'choices', 'dropdownoptions', 'dropdownvalues', 'dropdown', 'list'],
+  allow: ['allowothervalue', 'allowothervalues', 'allowother', 'allowcustom', 'allowcustomvalue'],
+};
+export const splitRefs = (v: unknown) => String(v ?? '').split(/[\s,;|]+/).map(normCode).filter(Boolean);
+const splitOptionCell = (v: unknown) => String(v ?? '').split(/\r?\n|;|\|/).map((x) => x.replace(/^\s*(?:[-*•·]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+export function yesNo(v: unknown): boolean | null {
+  const t = String(v ?? '').trim().toLowerCase();
+  if (!t) return null;
+  if (/^(y|yes|true|1|required|mandatory|allow|allowed|on)$/.test(t)) return true;
+  if (/^(n|no|false|0|optional|off)$/.test(t)) return false;
+  return null;
+}
+
+/** Rows of an Inputs sheet (null when the rows do not look like one). */
+function inputSheet(rows: unknown[][]): RawInput[] | null {
+  const idx = rows.findIndex((r) => r.some((c) => String(c ?? '').trim()));
+  if (idx < 0) return null;
+  const headers = rows[idx].map((c) => norm(String(c ?? '')));
+  const col: Partial<Record<keyof typeof INPUT_SHEET_HEADERS, number>> = {};
+  for (const [k, names] of Object.entries(INPUT_SHEET_HEADERS) as [keyof typeof INPUT_SHEET_HEADERS, string[]][]) {
+    const i = headers.findIndex((h) => names.includes(h));
+    if (i >= 0) col[k] = i;
+  }
+  if (col.refs === undefined || col.name === undefined || headers.includes('promptcontent')) return null;
+  const out: RawInput[] = [];
+  rows.slice(idx + 1).forEach((r, i) => {
+    if (!r.some((c) => String(c ?? '').trim())) return;
+    const g = (k: keyof typeof INPUT_SHEET_HEADERS) => (col[k] !== undefined ? r[col[k]!] : '');
+    out.push({ row: idx + i + 2, refs: splitRefs(g('refs')), name: g('name'), required: g('required'), description: g('description'), options: splitOptionCell(g('options')), allow: g('allow') });
+  });
+  return out;
 }
 
 // ---------- Parsing ----------
@@ -144,10 +224,16 @@ async function parseXlsx(buf: Buffer) {
     const m = mapHeaders((head ?? []).map((c) => String(c ?? '')));
     if (m.title !== undefined && m.content !== undefined) { rows = r; break; }
   }
-  return fromTable(rows);
+  // The inputs: the "Inputs" sheet, otherwise any sheet with Prompt ID + Input Title columns.
+  let inputs: RawInput[] = [];
+  for (const ws of [wb.getWorksheet('Inputs'), ...wb.worksheets].filter(Boolean)) {
+    const found = inputSheet(read(ws));
+    if (found) { inputs = found; break; }
+  }
+  return { ...fromTable(rows), inputs };
 }
 
-function parseJson(text: string) {
+function parseJson(text: string): { recs: RawRec[]; structure: string[]; inputs?: RawInput[] } {
   let data: any;
   try { data = JSON.parse(text.replace(/^﻿/, '')); } catch (e) { return { recs: [], structure: [`Invalid JSON: ${(e as Error).message}`] }; }
   const list = Array.isArray(data) ? data : Array.isArray(data?.prompts) ? data.prompts : null;
@@ -158,7 +244,7 @@ function parseJson(text: string) {
     const numbered = Object.keys(p).map((k) => ({ k, m: norm(k).match(INPUT_COL) })).filter((x) => x.m).sort((a, b) => Number(a.m![1]) - Number(b.m![1])).map((x) => p[x.k]);
     const listed = g(...ALIASES.inputs);
     const inputs = [...(Array.isArray(listed) ? listed : listed != null ? [listed] : []), ...numbered];
-    return { title: g(...ALIASES.title), content: g(...ALIASES.content), type: g(...ALIASES.type), description: g(...ALIASES.description), tags: g(...ALIASES.tags), collection: g(...ALIASES.collection), sequence: g(...ALIASES.sequence), variables: g(...ALIASES.variables), inputs };
+    return { ref: g(...ALIASES.ref), title: g(...ALIASES.title), content: g(...ALIASES.content), type: g(...ALIASES.type), description: g(...ALIASES.description), tags: g(...ALIASES.tags), collection: g(...ALIASES.collection), sequence: g(...ALIASES.sequence), variables: g(...ALIASES.variables), inputs };
   });
   return { recs, structure: [] };
 }
@@ -207,18 +293,39 @@ function parsePaste(text: string) {
 const normText = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 const splitList = (v: unknown): string[] => Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : String(v ?? '').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
 
-async function validate(recs: RawRec[], defaultType: PType, destination: 'library' | 'project', projectId: string | null): Promise<PreviewRow[]> {
+async function validate(recs: RawRec[], defaultType: PType, destination: 'library' | 'project', projectId: string | null, inputs: RawInput[] = [], notices: string[] = []): Promise<PreviewRow[]> {
   const existing = destination === 'library'
-    ? await q.all<{ title: string; content: string }>(`SELECT title, content FROM templates WHERE deleted=0`)
-    : await q.all<{ title: string; content: string }>(`SELECT title, content FROM prompts WHERE project_id=? AND deleted=0`, projectId);
-  const exTitles = new Map(existing.map((e) => [normText(e.title), e.title]));
-  const exContent = new Map(existing.map((e) => [normText(e.content), e.title]));
+    ? await q.all<{ id: string; code: string | null; title: string; content: string }>(`SELECT id, code, title, content FROM templates WHERE deleted=0`)
+    : await q.all<{ id: string; code: string | null; title: string; content: string }>(`SELECT id, code, title, content FROM prompts WHERE project_id=? AND deleted=0`, projectId);
+  const exTitles = new Map(existing.map((e) => [normText(e.title), e]));
+  const exContent = new Map(existing.map((e) => [normText(e.content), e]));
+  const exByCode = new Map(existing.filter((e) => e.code).map((e) => [e.code!, e]));
+  // Attach the Inputs sheet rows to their prompts by Prompt ID.
+  const recRefs = recs.slice(0, 5000).map((r) => normCode(r.ref));
+  const firstByRef = new Map<string, number>();
+  recRefs.forEach((ref, i) => { if (ref && !firstByRef.has(ref)) firstByRef.set(ref, i); });
+  const extraInputs = new Map<number, unknown[]>();
+  const unknownRefs = new Map<string, number[]>();
+  for (const inp of inputs) {
+    if (!inp.refs.length) { notices.push(`Inputs sheet row ${inp.row}: Prompt ID is empty, so the input was not added to any prompt.`); continue; }
+    for (const ref of inp.refs) {
+      const i = firstByRef.get(ref);
+      if (i === undefined) { unknownRefs.set(ref, [...(unknownRefs.get(ref) ?? []), inp.row]); continue; }
+      extraInputs.set(i, [...(extraInputs.get(i) ?? []), { title: inp.name, required: yesNo(inp.required) ?? true, requiredRaw: inp.required, description: inp.description, options: inp.options, allow: inp.allow, sheetRow: inp.row }]);
+    }
+  }
+  for (const [ref, rows] of unknownRefs) notices.push(`Inputs sheet row${rows.length > 1 ? 's' : ''} ${rows.slice(0, 5).join(', ')}${rows.length > 5 ? ' …' : ''}: Prompt ID "${ref}" is not on the Prompts sheet, so ${rows.length > 1 ? 'these inputs were' : 'this input was'} not added. (To add inputs to prompts already in the app, use Input Library → Bulk import.)`);
   const seenTitles = new Map<string, number>();
   const seenContent = new Map<string, number>();
   const seqSeen = new Map<string, Set<number>>();
   return recs.slice(0, 5000).map((r, i) => {
     const row = i + 2; // header is row 1
     const errors: string[] = []; const warnings: string[] = [];
+    const ref = recRefs[i];
+    if (ref && firstByRef.get(ref) !== i) warnings.push(`Prompt ID "${ref}" is also used on row ${firstByRef.get(ref)! + 2}; its inputs from the Inputs sheet go to that row`);
+    if (ref.length > 40) errors.push('Prompt ID is longer than 40 characters');
+    const match = ref ? exByCode.get(ref) : undefined;
+    if (ref && !match && PROMPT_CODE_RE.test(ref)) warnings.push(`Prompt ID ${ref} is not in this ${destination === 'library' ? 'library' : 'project'}; it will be imported as a new prompt with a new ID`);
     const title = String(r.title ?? '').replace(/\r\n?/g, '\n').trim();
     const content = String(r.content ?? '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
     if (!title) errors.push('Missing prompt title');
@@ -249,13 +356,33 @@ async function validate(recs: RawRec[], defaultType: PType, destination: 'librar
     const k = (x: string) => x.trim().toLowerCase().replace(/\s+/g, ' ');
     const listed = splitList(r.variables).map((v) => v.replace(/^\{|\}$/g, ''));
     const declared: PreviewRow['variables'] = [];
-    for (const raw of (Array.isArray(r.inputs) ? r.inputs : splitList(r.inputs))) {
+    for (const raw of [...(Array.isArray(r.inputs) ? r.inputs : splitList(r.inputs)), ...(extraInputs.get(i) ?? [])]) {
       const item = raw && typeof raw === 'object' ? raw as any : { title: raw };
-      const t0 = String(item.title ?? item.name ?? '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
-      const optional = t0.endsWith('?') || item.required === false;
-      const name = t0.replace(/\?$/, '').trim().slice(0, 64);
-      if (!name || declared.some((d) => k(d.name) === k(name))) continue;
-      declared.push({ name, required: !optional, description: String(item.description ?? '').slice(0, 500), declared: true });
+      const at = item.sheetRow ? `Inputs sheet row ${item.sheetRow}: ` : '';
+      const rawTitle = String(item.title ?? item.name ?? '').trim();
+      const name = cleanInputName(rawTitle).slice(0, 64);
+      if (!name) { if (item.sheetRow) warnings.push(`${at}Input Title is missing`); continue; }
+      const optional = rawTitle.endsWith('?') || item.required === false || yesNo(item.required) === false;
+      if (!name) continue;
+      if (item.requiredRaw !== undefined && String(item.requiredRaw).trim() && yesNo(item.requiredRaw) === null) warnings.push(`${at}Required should be Yes or No (got "${String(item.requiredRaw).slice(0, 20)}"); used Yes`);
+      const rawOptions = Array.isArray(item.options) ? item.options.map(String) : splitOptionCell(item.options);
+      let options = cleanOptions(rawOptions, INPUT_OPTIONS_MAX, INPUT_OPTION_LEN);
+      if (rawOptions.length > INPUT_OPTIONS_MAX) warnings.push(`${at}"${name}" keeps only the first ${INPUT_OPTIONS_MAX} options`);
+      const allowRaw = item.allow ?? item.allowCustom ?? item.allow_other_value;
+      const allowCustom = typeof allowRaw === 'boolean' ? allowRaw : yesNo(allowRaw);
+      if (allowRaw != null && String(allowRaw).trim() && allowCustom === null) warnings.push(`${at}Allow Other Value should be Yes or No (got "${String(allowRaw).slice(0, 20)}")`);
+      const description = String(item.description ?? '').trim().slice(0, 500);
+      const prev = declared.find((d) => k(d.name) === k(name));
+      if (prev) {
+        // Listed twice (e.g. an "Input N Title" column and the Inputs sheet): combine.
+        if (options.length) prev.options = cleanOptions([...(prev.options ?? []), ...options], INPUT_OPTIONS_MAX, INPUT_OPTION_LEN);
+        if (description && !prev.description) prev.description = description;
+        if (item.sheetRow) prev.required = !optional;
+        if (allowCustom !== null) prev.allowCustom = allowCustom;
+        continue;
+      }
+      if (!options.length) options = [];
+      declared.push({ name, required: !optional, description, declared: true, ...(options.length ? { options, allowCustom } : {}) });
     }
     if (declared.length > 50) { warnings.push('Only the first 50 inputs are kept'); declared.length = 50; }
     const variables = [
@@ -266,18 +393,61 @@ async function validate(recs: RawRec[], defaultType: PType, destination: 'librar
     const tags = splitList(r.tags).slice(0, 50).map((t) => t.slice(0, 50));
     let status: PreviewRow['status'] = errors.length ? 'error' : 'ok';
     let duplicateOf: string | undefined;
+    if (!errors.length && match) status = 'existing';
     if (!errors.length) {
       const nt = normText(title), nc = normText(content);
-      if (exTitles.has(nt)) duplicateOf = `Same title as existing “${exTitles.get(nt)}”`;
-      else if (exContent.has(nc)) duplicateOf = `Same content as existing “${exContent.get(nc)}”`;
+      const other = (e?: { id: string }) => !!e && e.id !== match?.id;
+      if (other(exTitles.get(nt))) duplicateOf = `Same title as existing “${exTitles.get(nt)!.title}”${exTitles.get(nt)!.code ? ` (${exTitles.get(nt)!.code})` : ''}`;
+      else if (other(exContent.get(nc))) duplicateOf = `Same content as existing “${exContent.get(nc)!.title}”${exContent.get(nc)!.code ? ` (${exContent.get(nc)!.code})` : ''}`;
       else if (seenTitles.has(nt)) duplicateOf = `Same title as row ${seenTitles.get(nt)} in this file`;
       else if (seenContent.has(nc)) duplicateOf = `Same content as row ${seenContent.get(nc)} in this file`;
+      if (duplicateOf && status === 'existing') { warnings.push(duplicateOf); duplicateOf = undefined; }
       if (duplicateOf) status = 'duplicate';
       if (!seenTitles.has(nt)) seenTitles.set(nt, row);
       if (!seenContent.has(nc)) seenContent.set(nc, row);
     }
-    return { row, title, content, type, typeFromFile, description: String(r.description ?? '').trim().slice(0, 5000), tags, collection, sequence, variables, status, errors, warnings, duplicateOf };
+    return { row, ref, title, content, type, typeFromFile, description: String(r.description ?? '').trim().slice(0, 5000), tags, collection, sequence, variables, status, errors, warnings, duplicateOf, ...(match && status === 'existing' ? { existingId: match.id, existingTitle: match.title } : {}) };
   });
+}
+
+/**
+ * Inputs that come with drop-down options are saved to the Input Library (one entry per title,
+ * shared by every prompt) and linked to it. Options of an existing entry are extended, never removed.
+ */
+export async function inputListLinker() {
+  const byKey = new Map<string, { id: string; options: string[]; allow_custom: boolean; description: string }>();
+  for (const l of await q.all<any>(`SELECT id, name, options, allow_custom, description FROM input_lists WHERE deleted=0`)) {
+    byKey.set(inputKey(l.name), { id: l.id, options: (() => { try { return JSON.parse(l.options || '[]'); } catch { return []; } })(), allow_custom: !!Number(l.allow_custom), description: l.description || '' });
+  }
+  let created = 0, extended = 0;
+  return {
+    async link(vars: PreviewInput[]) {
+      const out: { name: string; required: boolean; description?: string; declared?: boolean; list_id?: string }[] = [];
+      for (const v of vars) {
+        const { options, allowCustom, ...meta } = v;
+        if (options?.length) {
+          const key = inputKey(v.name);
+          const cur = byKey.get(key);
+          if (cur) {
+            const merged = cleanOptions([...cur.options, ...options], INPUT_OPTIONS_MAX, INPUT_OPTION_LEN);
+            const patch: Record<string, unknown> = {};
+            if (merged.length !== cur.options.length) patch.options = merged;
+            if (allowCustom != null && allowCustom !== cur.allow_custom) patch.allow_custom = allowCustom;
+            if (Object.keys(patch).length) { await updateRecord('input_lists', cur.id, patch); extended++; Object.assign(cur, patch); }
+            out.push({ ...meta, list_id: cur.id });
+          } else {
+            const id = uuid();
+            await createRecord('input_lists', id, { name: v.name, description: v.description || '', options, allow_custom: allowCustom ?? true }, { silent: true });
+            byKey.set(key, { id, options, allow_custom: allowCustom ?? true, description: v.description || '' });
+            created++;
+            out.push({ ...meta, list_id: id });
+          }
+        } else out.push(meta);
+      }
+      return out;
+    },
+    summary: () => ({ created, extended }),
+  };
 }
 
 // ---------- Routes ----------
@@ -290,7 +460,7 @@ export async function importRoutes(app: FastifyInstance) {
 
   app.post('/api/import/preview', { bodyLimit: 12 * 1024 * 1024 }, async (req, reply) => {
     let fields: Record<string, string> = {};
-    let parsed: { recs: RawRec[]; structure: string[] };
+    let parsed: { recs: RawRec[]; structure: string[]; inputs?: RawInput[] };
     let filename = 'Pasted prompts';
     let format = 'paste';
     if (req.isMultipart()) {
@@ -328,25 +498,28 @@ export async function importRoutes(app: FastifyInstance) {
       if (!p || p.deleted) return reply.code(400).send({ error: 'Choose a project or subproject to import into.' });
     }
     const defaultType: PType = fields.default_type === 'mandatory' ? 'mandatory' : 'optional';
-    const rows = parsed.structure.length && !parsed.recs.length ? [] : await validate(parsed.recs, defaultType, destination, projectId);
+    const notices: string[] = [];
+    const rows = parsed.structure.length && !parsed.recs.length ? [] : await validate(parsed.recs, defaultType, destination, projectId, parsed.inputs, notices);
     if (!parsed.structure.length && !rows.length) parsed.structure.push('No prompts were found in the file.');
     if (parsed.recs.length > 5000) parsed.structure.push(`Only the first 5,000 of ${parsed.recs.length} records are shown.`);
     const id = uuid();
     await q.run(`DELETE FROM import_previews WHERE created_at < ?`, Date.now() - 24 * 3600_000);
     await q.run(`INSERT INTO import_previews (id, payload, created_at) VALUES (?,?,?)`, id, JSON.stringify({ rows, destination, projectId, defaultType, filename, format }), Date.now());
-    const summary = { total: rows.length, valid: rows.filter((r) => r.status === 'ok').length, duplicates: rows.filter((r) => r.status === 'duplicate').length, errors: rows.filter((r) => r.status === 'error').length };
-    return { previewId: id, filename, format, destination, projectId, defaultType, structureErrors: parsed.structure, rows, summary };
+    const summary = { total: rows.length, valid: rows.filter((r) => r.status === 'ok').length, duplicates: rows.filter((r) => r.status === 'duplicate').length, existing: rows.filter((r) => r.status === 'existing').length, errors: rows.filter((r) => r.status === 'error').length, inputs: rows.reduce((n, r) => n + r.variables.length, 0) };
+    return { previewId: id, filename, format, destination, projectId, defaultType, structureErrors: parsed.structure, notices, rows, summary };
   });
 
   app.post('/api/import/commit', async (req, reply) => {
-    const body = req.body as { previewId: string; decisions?: Record<string, 'import' | 'skip' | 'rename'>; renames?: Record<string, string>; overrides?: Record<string, { type?: PType }> };
+    const body = req.body as { previewId: string; decisions?: Record<string, 'import' | 'skip' | 'rename' | 'update'>; renames?: Record<string, string>; overrides?: Record<string, { type?: PType }> };
     const p = await q.get<{ payload: string }>(`SELECT payload FROM import_previews WHERE id=?`, body.previewId);
     if (!p) return reply.code(410).send({ error: 'This preview has expired. Upload the file again.' });
     const { rows, destination, projectId, defaultType, filename, format } = JSON.parse(p.payload) as { rows: PreviewRow[]; destination: 'library' | 'project'; projectId: string | null; defaultType: PType; filename: string; format: string };
     const decisions = body.decisions || {}; const renames = body.renames || {}; const overrides = body.overrides || {};
     const jobId = uuid();
     const result = await q.tx(async () => {
-      let imported = 0, skipped = 0, failed = 0, duplicates = 0;
+      let imported = 0, skipped = 0, failed = 0, duplicates = 0, updated = 0;
+      const codes: { row: number; ref: string; code: string | null; title: string; action: 'created' | 'updated' }[] = [];
+      const lists = await inputListLinker();
       const records: { row: number; status: string; title: string; reason: string; prompt_id: string | null; raw: string }[] = [];
       const collCache = new Map<string, string>();
       const stepsToAdd: { coll: string; promptId: string; seq: number | null; row: number }[] = [];
@@ -354,21 +527,35 @@ export async function importRoutes(app: FastifyInstance) {
       for (const r of ordered) {
         const raw = JSON.stringify({ title: r.title, content: r.content.slice(0, 2000) });
         if (r.status === 'error') { failed++; records.push({ row: r.row, status: 'failed', title: r.title, reason: r.errors.join('; '), prompt_id: null, raw }); continue; }
-        const d = decisions[r.row] ?? (r.status === 'duplicate' ? 'skip' : 'import');
+        const d = decisions[r.row] ?? (r.status === 'duplicate' || r.status === 'existing' ? 'skip' : 'import');
         if (r.status === 'duplicate') duplicates++;
-        if (d === 'skip') { skipped++; records.push({ row: r.row, status: r.status === 'duplicate' ? 'skipped_duplicate' : 'skipped', title: r.title, reason: r.duplicateOf || 'Skipped by user', prompt_id: null, raw }); continue; }
+        if (d === 'skip') { skipped++; records.push({ row: r.row, status: r.status === 'duplicate' ? 'skipped_duplicate' : 'skipped', title: r.title, reason: r.duplicateOf || (r.status === 'existing' ? `Already in the app as ${r.ref}` : 'Skipped by user'), prompt_id: null, raw }); continue; }
         const title = d === 'rename' ? (renames[r.row] || `${r.title} (imported)`).trim().slice(0, 300) : r.title;
         const type = overrides[r.row]?.type ?? r.type;
         const id = uuid();
         try {
+          const variables = await lists.link(r.variables);
+          if (d === 'update' && r.status === 'existing' && r.existingId) {
+            const entity = destination === 'library' ? 'templates' : 'prompts';
+            const patch: Record<string, unknown> = { title: r.title, content: r.content, type, description: r.description, tags: destination === 'library' ? [...new Set([...r.tags, ...(r.collection ? [r.collection] : [])])] : r.tags, variables };
+            const res = await updateRecord(entity, r.existingId, patch, undefined, `Updated from ${filename}`);
+            if (res.conflictId) throw new Error('It was deleted in the app; restore it from Trash first');
+            if (destination === 'project' && r.collection) stepsToAdd.push({ coll: r.collection, promptId: r.existingId, seq: r.sequence, row: r.row });
+            updated++;
+            codes.push({ row: r.row, ref: r.ref, code: res.row.code, title: r.title, action: 'updated' });
+            records.push({ row: r.row, status: 'updated', title: r.title, reason: '', prompt_id: r.existingId, raw });
+            continue;
+          }
+          let created: any;
           if (destination === 'library') {
             const tags = [...new Set([...r.tags, ...(r.collection ? [r.collection] : [])])];
-            await createRecord('templates', id, { title, content: r.content, type, description: r.description, tags, variables: r.variables }, { silent: true, extra: { import_job_id: jobId } });
+            created = await createRecord('templates', id, { title, content: r.content, type, description: r.description, tags, variables }, { silent: true, extra: { import_job_id: jobId } });
           } else {
-            await createRecord('prompts', id, { project_id: projectId, title, content: r.content, type, description: r.description, tags: r.tags, variables: r.variables }, { silent: true, note: `Imported from ${filename}`, extra: { import_job_id: jobId } });
+            created = await createRecord('prompts', id, { project_id: projectId, title, content: r.content, type, description: r.description, tags: r.tags, variables }, { silent: true, note: `Imported from ${filename}`, extra: { import_job_id: jobId } });
             if (r.collection) stepsToAdd.push({ coll: r.collection, promptId: id, seq: r.sequence, row: r.row });
           }
           imported++;
+          codes.push({ row: r.row, ref: r.ref, code: created.code, title, action: 'created' });
           records.push({ row: r.row, status: 'imported', title, reason: '', prompt_id: id, raw });
         } catch (e) {
           failed++;
@@ -383,6 +570,7 @@ export async function importRoutes(app: FastifyInstance) {
           cid = ex?.id ?? ((await createRecord('collections', uuid(), { project_id: projectId, name: s.coll, description: `Created by import from ${filename}` }, { silent: true })).id as string);
           collCache.set(key, cid);
         }
+        if (await q.get(`SELECT 1 AS x FROM collection_steps WHERE collection_id=? AND prompt_id=? AND deleted=0`, cid, s.promptId)) continue;
         await createRecord('collection_steps', uuid(), { collection_id: cid, prompt_id: s.promptId }, { silent: true });
       }
       await insertRow('import_jobs', { id: jobId, destination, project_id: projectId, format, filename, default_type: defaultType, total: rows.length, imported, skipped, failed, duplicates, status: 'completed' });
@@ -391,8 +579,10 @@ export async function importRoutes(app: FastifyInstance) {
         await q.run(`INSERT INTO import_records (id, job_id, row_no, status, title, reason, prompt_id, raw) VALUES ${batch.map(() => '(?,?,?,?,?,?,?,?)').join(',')}`,
           ...batch.flatMap((r) => [uuid(), jobId, r.row, r.status, r.title, r.reason, r.prompt_id, r.raw]));
       }
-      await logActivity(projectId, destination === 'library' ? 'templates' : 'prompts', jobId, 'imported', `Imported ${imported} ${destination === 'library' ? 'template' : 'prompt'}${imported === 1 ? '' : 's'} from ${filename}${collCache.size ? ` into ${collCache.size} collection${collCache.size === 1 ? '' : 's'}` : ''}`);
-      return { jobId, total: rows.length, imported, skipped, failed, duplicates, collections: collCache.size };
+      const noun = destination === 'library' ? 'template' : 'prompt';
+      await logActivity(projectId, destination === 'library' ? 'templates' : 'prompts', jobId, 'imported', `Imported ${imported} ${noun}${imported === 1 ? '' : 's'}${updated ? `, updated ${updated}` : ''} from ${filename}${collCache.size ? ` into ${collCache.size} collection${collCache.size === 1 ? '' : 's'}` : ''}`);
+      codes.sort((a, b) => a.row - b.row);
+      return { jobId, total: rows.length, imported, updated, skipped, failed, duplicates, collections: collCache.size, inputLists: lists.summary(), codes };
     });
     await q.run(`DELETE FROM import_previews WHERE id=?`, body.previewId);
     return result;
@@ -402,7 +592,7 @@ export async function importRoutes(app: FastifyInstance) {
     const { jobId } = req.params as { jobId: string };
     const job = await getRow<any>('import_jobs', jobId);
     if (!job) return reply.code(404).send({ error: 'Import not found' });
-    const rows = await q.all<any>(`SELECT row_no, status, title, reason FROM import_records WHERE job_id=? AND status<>'imported' ORDER BY row_no`, jobId);
+    const rows = await q.all<any>(`SELECT row_no, status, title, reason FROM import_records WHERE job_id=? AND status NOT IN ('imported','updated') ORDER BY row_no`, jobId);
     const csv = Papa.unparse([['Row', 'Prompt Title', 'Result', 'Reason'], ...rows.map((r) => [r.row_no, r.title, r.status.replace('_', ' '), r.reason])], { newline: '\r\n' });
     reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', `attachment; filename="import-errors-${now().slice(0, 10)}.csv"`).header('Cache-Control', 'no-store');
     return reply.send('﻿' + csv);

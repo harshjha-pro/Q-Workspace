@@ -7,7 +7,7 @@ import { copyText, matches, plural, timeAgo, useIsMobile, formatDateTime } from 
 import { fillVariables, fillPrompt, withAppendedInputs } from '../../shared/variables';
 import { Button, IconButton, Card, CardHead, EmptyState, PageHead, SearchBox, Chip, TypeBadge, Tags, FavStar, Field, Input, Segmented, Stepper, ButtonLink } from '../components/ui';
 import { ActionMenu, Modal, confirmDialog, toast } from '../components/overlay';
-import { PromptText, VariableForm, ProjectSelect } from '../components/domain';
+import { PromptText, VariableForm, ProjectSelect, CodeChip } from '../components/domain';
 import { PromptForm } from './workspace/PromptEditor';
 import { usePageMeta } from '../layout/AppShell';
 import type { Template, PromptType } from '../../shared/schema';
@@ -86,7 +86,7 @@ export default function LibraryPage() {
   const [using, setUsing] = useState<Template | null>(null);
   const all = store.all('templates');
   const tags = useMemo(() => [...new Set(all.flatMap((t) => t.tags))].sort(), [store.version]);
-  const list = all.filter((t) => (!tag || t.tags.includes(tag)) && (!favOnly || t.favourite) && matches(q, t.title, t.content, t.description, t.tags)).sort((a, b) => Number(b.favourite) - Number(a.favourite) || byUpdated(a, b));
+  const list = all.filter((t) => (!tag || t.tags.includes(tag)) && (!favOnly || t.favourite) && matches(q, t.code ?? '', t.title, t.content, t.description, t.tags)).sort((a, b) => Number(b.favourite) - Number(a.favourite) || byUpdated(a, b));
   return (
     <>
       <PageHead title="Prompt Template Library" sub={`${plural(all.length, 'reusable template')} available across every project`}
@@ -105,7 +105,7 @@ export default function LibraryPage() {
             <Card key={t.id} className="col" style={{ gap: 0 }}>
               <Link to={`/library/${t.id}`} className="card-pad col gap-8" style={{ color: 'inherit', textDecoration: 'none', flex: 1 }}>
                 <div className="row between"><span className="icon-tile sm tone-indigo"><LibraryIcon /></span><span className="row" onClick={(e) => e.preventDefault()}><FavStar on={t.favourite} onToggle={() => store.update('templates', t.id, { favourite: !t.favourite })} /><TemplateMenu t={t} onUse={() => setUsing(t)} /></span></div>
-                <div className="strong">{t.title}</div>
+                <div className="strong">{t.title}<CodeChip code={t.code} /></div>
                 <div className="small muted clamp-2">{t.description || t.content}</div>
                 <div className="row gap-4 row-wrap mt-4"><TypeBadge type={t.type} />{t.variables.length > 0 && <span className="badge badge-outline">{plural(t.variables.length, 'input')}</span>}<Tags tags={t.tags} max={2} /></div>
               </Link>
@@ -140,7 +140,7 @@ export function TemplateDetail() {
         actions={<><Button icon={<Pencil />} onClick={() => nav(`/library/${t.id}/edit`)}>Edit</Button><Button variant="primary" icon={<FolderInput />} onClick={() => setUsing(true)}>Use template</Button><TemplateMenu t={t} onUse={() => setUsing(true)} /></>} />
       <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', alignItems: 'start' }} data-tpl-grid>
         <Card>
-          <CardHead title="Template" actions={<div className="row gap-4"><TypeBadge type={t.type} /><FavStar on={t.favourite} onToggle={() => store.update('templates', t.id, { favourite: !t.favourite })} /></div>} />
+          <CardHead title="Template" actions={<div className="row gap-4"><CodeChip code={t.code} copy title="Template ID" /><TypeBadge type={t.type} /><FavStar on={t.favourite} onToggle={() => store.update('templates', t.id, { favourite: !t.favourite })} /></div>} />
           <div className="card-body col gap-16">
             {t.variables.length > 0 && <><h3>Try it with values</h3><VariableForm meta={t.variables} values={values} onChange={setValues} /></>}
             <PromptText content={t.content} values={values} />
@@ -178,7 +178,7 @@ export function TemplateEditor() {
   return (
     <div style={{ maxWidth: 880 }}>
       <PageHead crumbs={[{ label: 'Prompt Library', to: '/library' }, { label: t ? t.title : 'New template' }]} title={t ? 'Edit template' : 'Create template'} sub="Templates are independent of projects. Using one creates a project-specific copy." />
-      <PromptForm kind="template" initial={initial} saveLabel={t ? 'Save template' : 'Create template'} onCancel={() => nav(t ? `/library/${t.id}` : '/library')}
+      <PromptForm kind="template" code={t?.code} initial={initial} saveLabel={t ? 'Save template' : 'Create template'} onCancel={() => nav(t ? `/library/${t.id}` : '/library')}
         onSave={({ note: _n, ...v }) => {
           registerTags(v.tags);
           if (t) { store.update('templates', t.id, v); toast.success('Template saved'); nav(`/library/${t.id}`); }

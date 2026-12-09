@@ -1,7 +1,18 @@
 import type { FastifyInstance } from 'fastify';
 import { q, now, uuid, UUID_RE, getRow, insertRow, patchRow, fromDb, currentRev, getEpoch, getSettings } from './db';
 import { ENTITIES, ENTITY_NAMES, DEFAULTS, INPUT_OPTIONS_MAX, INPUT_OPTION_LEN, type EntityName, type FieldType } from '../shared/schema';
-import { mergeVariableMeta, cleanInputName, cleanOptions } from '../shared/variables';
+import { mergeVariableMeta, cleanInputName, cleanOptions, inputKey } from '../shared/variables';
+import { nextProjectCode, nextPromptCode, nextTemplateCode, nextInputListCode, assignInputIds } from './codes';
+import type { VariableMeta } from '../shared/schema';
+
+/** Keep the ids / drop-down links of inputs the client sent without them (e.g. an older app version). */
+function carryInputIds(next: VariableMeta[], prev: VariableMeta[] = []): VariableMeta[] {
+  const byKey = new Map(prev.map((m) => [inputKey(m.name), m]));
+  return next.map((m) => {
+    const p = byKey.get(inputKey(m.name));
+    return p ? { ...m, id: m.id ?? p.id, list_id: m.list_id ?? p.list_id } : m;
+  });
+}
 import { logActivity, projectOf } from './activity';
 import { reindex } from './search';
 import { deleteBlobsForFile } from './storage';
@@ -54,7 +65,12 @@ function validateValue(_entity: EntityName, field: string, t: FieldType, v: unkn
       }
       if (field === 'variables') {
         if (!Array.isArray(v) || v.length > 200) throw new MutationError('Invalid variables');
-        return v.map((m: any) => ({ name: String(m?.name ?? '').replace(/[{}]/g, '').trim().slice(0, 64), required: !!m?.required, description: String(m?.description ?? '').slice(0, 500), declared: !!m?.declared })).filter((m) => m.name);
+        return v.map((m: any) => {
+          const out: Record<string, unknown> = { name: String(m?.name ?? '').replace(/[{}]/g, '').trim().slice(0, 64), required: !!m?.required, description: String(m?.description ?? '').slice(0, 500), declared: !!m?.declared };
+          if (typeof m?.id === 'string' && /^I\d{2,4}$/.test(m.id)) out.id = m.id;
+          if (typeof m?.list_id === 'string' && (m.list_id === 'none' || UUID_RE.test(m.list_id))) out.list_id = m.list_id;
+          return out;
+        }).filter((m) => m.name);
       }
       if (field === 'options') {
         if (!Array.isArray(v)) throw new MutationError('Options must be a list');
@@ -124,6 +140,7 @@ export async function createRecord(entity: EntityName, id: string, raw: Record<s
         const parent = await requireParent('projects', data.parent_id, 'Parent project');
         if (parent.parent_id) throw new MutationError('Subprojects cannot contain further subprojects');
       }
+      data.code = await nextProjectCode();
       break;
     case 'prompts':
       await requireParent('projects', data.project_id, 'Project');
@@ -132,11 +149,15 @@ export async function createRecord(entity: EntityName, id: string, raw: Record<s
       data.variables = mergeVariableMeta(data.content, data.variables, data.instructions);
       data.version_no = 1;
       if (raw.sort === undefined) data.sort = await nextSort('prompts', 'project_id', data.project_id);
+      data.code = await nextPromptCode(data.project_id);
+      data.variables = await assignInputIds(id, data.variables);
       break;
     case 'templates':
       if (!data.title?.trim()) throw new MutationError('Template title is required');
       if (!data.content?.trim()) throw new MutationError('Template content is required');
       data.variables = mergeVariableMeta(data.content, data.variables, data.instructions);
+      data.code = await nextTemplateCode();
+      data.variables = await assignInputIds(id, data.variables);
       break;
     case 'collections':
       await requireParent('projects', data.project_id, 'Project');
@@ -170,6 +191,7 @@ export async function createRecord(entity: EntityName, id: string, raw: Record<s
       if (data.name.length > 64) throw new MutationError('Keep the input title under 64 characters');
       await assertUniqueInput(data.name);
       if (raw.sort === undefined) data.sort = Number(((await q.get<any>(`SELECT MAX(sort) AS m FROM input_lists WHERE deleted=0`))?.m) || 0) + 1;
+      data.code = await nextInputListCode();
       break;
   }
   const row = await insertRow<any>(entity, { ...data, id });
@@ -223,7 +245,9 @@ export async function updateRecord(entity: EntityName, id: string, raw: Record<s
   if (entity === 'tasks' && 'done' in apply) apply.completed_at = apply.done ? now() : null;
   if (entity === 'collection_steps' && 'completed' in apply) apply.completed_at = apply.completed ? now() : null;
   if ((entity === 'prompts' || entity === 'templates') && ('content' in apply || 'instructions' in apply || 'variables' in apply)) {
-    apply.variables = mergeVariableMeta(apply.content ?? current.content, apply.variables ?? current.variables, apply.instructions ?? current.instructions);
+    const merged = mergeVariableMeta(apply.content ?? current.content, apply.variables ?? current.variables, apply.instructions ?? current.instructions);
+    apply.variables = await assignInputIds(id, carryInputIds(merged, current.variables));
+    if (same(apply.variables, current.variables)) delete apply.variables;
   }
   if ((entity === 'prompts' || entity === 'templates') && 'content' in apply && !String(apply.content).trim()) throw new MutationError('Prompt content cannot be empty');
   if ('name' in apply && !String(apply.name).trim()) throw new MutationError('Name cannot be empty');

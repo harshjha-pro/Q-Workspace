@@ -8,7 +8,7 @@ ensureDirs();
 // On serverless hosting a database URL is mandatory (checked in buildApp); never open a throwaway SQLite file there.
 if (!config.serverless || config.databaseUrl) void connect({ url: config.databaseUrl, sqliteFile: config.dbPath }).catch(() => {});
 
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '6';
 
 // ---------- Portable column types ----------
 type Col = 'id' | 'key' | 'ts' | 'text' | 'long' | 'int' | 'real' | 'blob';
@@ -49,7 +49,7 @@ const ENTITY_TABLES: TableDef[] = ENTITY_NAMES.map((e) => {
   const def = ENTITIES[e];
   const cols = Object.entries(def.fields).map(([f, t]) => [f, entityCol(f, t as FieldType), f === 'id' ? 'NOT NULL' : undefined] as [string, Col, string?]);
   const indexes = [['rev']];
-  for (const k of ['project_id', 'prompt_id', 'file_id', 'collection_id', 'delete_batch']) if (k in def.fields) indexes.push([k]);
+  for (const k of ['code', 'project_id', 'prompt_id', 'file_id', 'collection_id', 'delete_batch']) if (k in def.fields) indexes.push([k]);
   return { name: def.table, cols, pk: ['id'], indexes };
 });
 export const DATA_TABLES = [...ENTITY_TABLES.map((t) => t.name), 'conflicts', 'import_records', 'doc_text', 'version_blobs'];
@@ -103,6 +103,8 @@ export function migrate() {
     const ins = isMysql() ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
     await q.run(`${ins} INTO meta (k, v) VALUES ('rev', '0')`);
     await q.run(`${ins} INTO meta (k, v) VALUES ('epoch', ?)`, crypto.randomUUID());
+    // v6: permanent human-readable ids (PRAA01, PRAA01@I01, TP001, IN001) for rows created before them.
+    await (await import('./codes')).backfillCodes();
     await q.run(upsertSql('meta', ['k', 'v'], ['k']), 'schema', SCHEMA_VERSION);
   })().catch((e) => { migrated = null; throw e; });
   return migrated;
