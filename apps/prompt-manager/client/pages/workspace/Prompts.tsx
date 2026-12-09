@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Plus, Upload, Copy, Pencil, Trash2, MoreVertical, History, CopyPlus, ListPlus, BookmarkPlus, FolderInput, GripVertical, ArrowUp, ArrowDown,
-  FileText, ListOrdered, Tag as TagIcon, CheckCircle2, Circle, RotateCcw, GitCompare, Eye, PackageOpen, ArrowUpDown, X,
+  FileText, ListOrdered, Tag as TagIcon, CheckCircle2, Circle, RotateCcw, GitCompare, Eye, PackageOpen, ArrowUpDown, X, Square, CheckSquare,
 } from 'lucide-react';
 import { store, useStoreVersion } from '../../lib/store';
 import { promptsOf, collectionsOf, stepsOf, versionsOfPrompt, getProject, projectLabel, registerTags, inputListOf } from '../../lib/data';
@@ -12,12 +12,12 @@ import { copyText, matches, timeAgo, formatDateTime, useIsMobile, plural, cx } f
 import { fillVariables, fillPrompt, withAppendedInputs, missingRequired, humanizeVariable } from '../../../shared/variables';
 import { Button, IconButton, Card, CardHead, EmptyState, SearchBox, TypeBadge, Tags, Segmented, Field, Select, Input, Tabs, Chip, ButtonLink } from '../../components/ui';
 import { ActionMenu, Modal, confirmDialog, toast } from '../../components/overlay';
-import { PromptText, VariableForm, DiffView, ProjectSelect, CodeChip } from '../../components/domain';
+import { PromptText, VariableForm, DiffView, ProjectSelect, CodeChip, PromptDoneBox } from '../../components/domain';
 import { useWs } from './Workspace';
 import { usePageMeta } from '../../layout/AppShell';
 import type { Prompt, PromptVersion } from '../../../shared/schema';
 
-type Filter = { kind: 'all' | 'mandatory' | 'optional' | 'collection' | 'tag'; value?: string };
+type Filter = { kind: 'all' | 'mandatory' | 'optional' | 'done' | 'todo' | 'collection' | 'tag'; value?: string };
 
 export default function PromptsPage() {
   useStoreVersion();
@@ -40,6 +40,8 @@ export default function PromptsPage() {
   const list = all.filter((p) => {
     if (filter.kind === 'mandatory' && p.type !== 'mandatory') return false;
     if (filter.kind === 'optional' && p.type !== 'optional') return false;
+    if (filter.kind === 'done' && !p.done) return false;
+    if (filter.kind === 'todo' && p.done) return false;
     if (filter.kind === 'tag' && !p.tags.includes(filter.value!)) return false;
     if (filter.kind === 'collection' && !inCollection(filter.value!).has(p.id)) return false;
     return matches(q, p.code ?? '', p.title, p.content, p.description, p.tags, p.purpose);
@@ -63,12 +65,15 @@ export default function PromptsPage() {
     setDragId(null); setOverId(null);
   };
 
-  const counts = { all: all.length, mandatory: all.filter((p) => p.type === 'mandatory').length, optional: all.filter((p) => p.type === 'optional').length };
+  const counts = { all: all.length, mandatory: all.filter((p) => p.type === 'mandatory').length, optional: all.filter((p) => p.type === 'optional').length, done: all.filter((p) => p.done).length };
   const rail = (
     <div className="filter-rail card" style={{ padding: 8 }}>
       <button className="nav-filter" aria-pressed={filter.kind === 'all'} onClick={() => setFilter({ kind: 'all' })}><FileText />All<span className="n">{counts.all}</span></button>
       <button className="nav-filter" aria-pressed={filter.kind === 'mandatory'} onClick={() => setFilter({ kind: 'mandatory' })}><CheckCircle2 />Mandatory<span className="n">{counts.mandatory}</span></button>
       <button className="nav-filter" aria-pressed={filter.kind === 'optional'} onClick={() => setFilter({ kind: 'optional' })}><Circle />Optional<span className="n">{counts.optional}</span></button>
+      {counts.all > 0 && <h4>Progress · {counts.done}/{counts.all} done</h4>}
+      {counts.all > 0 && <button className="nav-filter" aria-pressed={filter.kind === 'todo'} onClick={() => setFilter({ kind: 'todo' })}><Square />To do<span className="n">{counts.all - counts.done}</span></button>}
+      {counts.all > 0 && <button className="nav-filter" aria-pressed={filter.kind === 'done'} onClick={() => setFilter({ kind: 'done' })}><CheckSquare />Done<span className="n">{counts.done}</span></button>}
       {collections.length > 0 && <h4>By collection</h4>}
       {collections.map((c) => <button key={c.id} className="nav-filter" aria-pressed={filter.kind === 'collection' && filter.value === c.id} onClick={() => setFilter({ kind: 'collection', value: c.id })}><ListOrdered /><span className="truncate">{c.name}</span><span className="n">{stepsOf(c.id).length}</span></button>)}
       {tags.length > 0 && <h4>Tags</h4>}
@@ -92,6 +97,8 @@ export default function PromptsPage() {
           <Chip active={filter.kind === 'all'} onClick={() => setFilter({ kind: 'all' })}>All ({counts.all})</Chip>
           <Chip active={filter.kind === 'mandatory'} onClick={() => setFilter({ kind: 'mandatory' })}>Mandatory ({counts.mandatory})</Chip>
           <Chip active={filter.kind === 'optional'} onClick={() => setFilter({ kind: 'optional' })}>Optional ({counts.optional})</Chip>
+          <Chip active={filter.kind === 'todo'} onClick={() => setFilter({ kind: 'todo' })}>To do ({counts.all - counts.done})</Chip>
+          <Chip active={filter.kind === 'done'} onClick={() => setFilter({ kind: 'done' })}>Done ({counts.done})</Chip>
           {collections.map((c) => <Chip key={c.id} active={filter.kind === 'collection' && filter.value === c.id} onClick={() => setFilter({ kind: 'collection', value: c.id })}>{c.name}</Chip>)}
           {tags.map((t) => <Chip key={t} active={filter.kind === 'tag' && filter.value === t} onClick={() => setFilter({ kind: 'tag', value: t })}>#{t}</Chip>)}
         </div>
@@ -113,8 +120,9 @@ export default function PromptsPage() {
                 draggable={reorder && !mobile} onDragStart={() => setDragId(p.id)} onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(p.id); } }} onDragEnd={() => { setDragId(null); setOverId(null); }} onDrop={(e) => { e.preventDefault(); drop(p.id); }}
                 onClick={() => !reorder && nav(`${base}/prompts/${p.id}`)} role="link" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' && !reorder) nav(`${base}/prompts/${p.id}`); }} style={{ cursor: reorder ? 'default' : 'pointer' }}>
                 {reorder && !mobile && <span className="drag-handle" aria-hidden><GripVertical style={{ width: 16 }} /></span>}
-                <div className="grow">
-                  <div className="row gap-4"><span className="strong truncate">{p.title}</span><CodeChip code={p.code} /></div>
+                {!reorder && <PromptDoneBox prompt={p} />}
+                <div className={cx('grow', p.done && 'is-done')} style={{ minWidth: 0 }}>
+                  <div className="row gap-4"><span className="strong truncate prompt-title">{p.title}</span><CodeChip code={p.code} /></div>
                   <div className="meta truncate">{p.description || p.content.replace(/\s+/g, ' ').slice(0, 140)}</div>
                   <div className="row gap-4 mt-4 row-wrap"><TypeBadge type={p.type} />{p.variables.length > 0 && <span className="badge badge-outline">{plural(p.variables.length, 'input')}</span>}<Tags tags={p.tags} max={2} />{store.isLocal('prompts', p.id) && <span className="badge badge-warning">Not synced</span>}</div>
                 </div>
@@ -243,7 +251,8 @@ export function PromptDetail({ prompt: p, embedded }: { prompt: Prompt; embedded
       <div className="card-head" style={{ alignItems: 'flex-start' }}>
         <div className="col gap-4" style={{ minWidth: 0 }}>
           <h2 style={{ fontSize: 17 }}>{p.title}<CodeChip code={p.code} copy title="Prompt ID" /></h2>
-          <div className="row gap-4 row-wrap"><TypeBadge type={p.type} /><span className="tiny muted">v{p.version_no} · updated {timeAgo(p.updated_at)}</span></div>
+          <div className="row gap-4 row-wrap"><TypeBadge type={p.type} /><span className="tiny muted">v{p.version_no} · updated {timeAgo(p.updated_at)}{p.done && p.done_at ? ` · done ${timeAgo(p.done_at)}` : ''}</span></div>
+          <div className="mt-4"><PromptDoneBox prompt={p} label /></div>
         </div>
         <div className="row gap-4">
           <Button size="sm" variant="soft" icon={<Pencil />} onClick={() => nav(`${base}/prompts/${p.id}/edit`)}>Edit</Button>

@@ -5,7 +5,7 @@ import { store, useStoreVersion } from '../../lib/store';
 import { projectCounts, taskProgress, tasksOf, subprojectsOf, collectionsOf, promptsOf, activityOf, notesOf, filesOf, byUpdated } from '../../lib/data';
 import { timeAgo, formatDate } from '../../lib/util';
 import { Card, CardHead, ProgressBar, Checkbox, Button, StatusBadge, TypeBadge, Field, Input } from '../../components/ui';
-import { ProjectIcon, ProjectFormModal, FileGlyph } from '../../components/domain';
+import { ProjectIcon, ProjectFormModal, FileGlyph, PromptDoneBox, CodeChip } from '../../components/domain';
 import { Modal, toast } from '../../components/overlay';
 import { humanizeVariable } from '../../../shared/variables';
 import { useWs } from './Workspace';
@@ -23,6 +23,13 @@ export default function Overview() {
   const tasks = tasksOf(project.id).slice(0, 6);
   const prompts = promptsOf(project.id);
   const subs = isTop ? subprojectsOf(project.id, false) : [];
+  // Prompt progress: this project's prompts, plus its subprojects' prompts for a top-level project.
+  const promptStats = (list: typeof prompts) => { const done = list.filter((p) => p.done).length; return { done, total: list.length, pct: list.length ? Math.round((done / list.length) * 100) : 0 }; };
+  const allPrompts = [...prompts, ...subs.flatMap((s) => promptsOf(s.id))];
+  const pp = promptStats(allPrompts);
+  const mand = promptStats(allPrompts.filter((p) => p.type === 'mandatory'));
+  const todo = prompts.filter((p) => !p.done);
+  const [showDone, setShowDone] = useState(false);
   const collections = collectionsOf(project.id);
   const notes = notesOf(project.id).slice(0, 3);
   const outputs = filesOf(project.id, 'output').slice(0, 4);
@@ -31,6 +38,7 @@ export default function Overview() {
   const stats = [
     ...(isTop ? [{ label: 'Subprojects', value: c.subprojects, icon: <Layers />, to: `${base}/subprojects` }] : []),
     { label: 'Prompts', value: isTop ? c.prompts : prompts.length, icon: <FileText />, to: `${base}/prompts` },
+    { label: 'Prompts done', value: `${pp.done}/${pp.total}`, icon: <CheckSquare />, to: `${base}/prompts` },
     { label: 'Files', value: c.files, icon: <Files />, to: `${base}/files/reference` },
     { label: 'Collections', value: c.collections, icon: <ListOrdered />, to: `${base}/collections` },
     { label: 'Tasks done', value: `${progress.done}/${progress.total}`, icon: <CheckSquare />, to: `${base}/tasks` },
@@ -51,7 +59,30 @@ export default function Overview() {
       <div className="grid mt-16" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }} data-overview-grid>
         <div className="col gap-16">
           <Card>
-            <CardHead title={`${isTop ? 'Project' : 'Subproject'} progress`} sub={progress.total ? `${progress.done} of ${progress.total} tasks completed${isTop && c.subprojects ? ' (including subprojects)' : ''}` : 'Add tasks to track progress'} actions={<Link to={`${base}/tasks`} className="small">All tasks</Link>} />
+            <CardHead title="Prompts done"
+              sub={pp.total ? `${pp.done} of ${pp.total} prompts done${mand.total ? ` · mandatory ${mand.done}/${mand.total}` : ''}${isTop && subs.length && pp.total !== prompts.length ? ' (including subprojects)' : ''}` : 'Tick prompts as you complete them'}
+              actions={<Link to={`${base}/prompts`} className="small">Manage</Link>} />
+            {allPrompts.length > 0 && <div className="card-body" style={{ paddingBottom: prompts.length ? 4 : undefined }}><div className="row gap-12"><div className="grow"><ProgressBar value={pp.pct} tone="success" /></div><span className="strong num">{pp.pct}%</span></div></div>}
+            {prompts.length ? (
+              <>
+                <div className="list">
+                  {(showDone ? prompts : todo).slice(0, showDone ? 50 : 8).map((p) => (
+                    <Link key={p.id} to={`${base}/prompts/${p.id}`} className={`list-row${p.type === 'mandatory' ? ' mandatory' : ''}`}>
+                      <PromptDoneBox prompt={p} />
+                      <div className={`grow${p.done ? ' is-done' : ''}`} style={{ minWidth: 0 }}><div className="row gap-4"><span className="strong truncate prompt-title">{p.title}</span><CodeChip code={p.code} /></div><div className="meta truncate">{p.description || p.content.slice(0, 120)}</div></div>
+                      <TypeBadge type={p.type} />
+                    </Link>
+                  ))}
+                </div>
+                <div className="card-body row between row-wrap gap-8" style={{ paddingTop: 10 }}>
+                  <span className="small muted">{!showDone && !todo.length ? 'All prompts here are done 🎉' : !showDone && todo.length > 8 ? `+${todo.length - 8} more to do` : ''}</span>
+                  {pp.done > 0 && prompts.some((p) => p.done) && <Button size="sm" variant="ghost" onClick={() => setShowDone(!showDone)}>{showDone ? 'Show only to do' : `Show done (${prompts.filter((p) => p.done).length})`}</Button>}
+                </div>
+              </>
+            ) : <div className="card-body row row-wrap"><Button variant="primary" icon={<Plus />} onClick={() => nav(`${base}/prompts/new`)}>Add prompt</Button><Button icon={<Upload />} onClick={() => nav(`/import?dest=${project.id}`)}>Bulk import</Button></div>}
+          </Card>
+          <Card>
+            <CardHead title="Tasks" sub={progress.total ? `${progress.done} of ${progress.total} tasks completed${isTop && c.subprojects ? ' (including subprojects)' : ''}` : 'Add tasks to track progress'} actions={<Link to={`${base}/tasks`} className="small">All tasks</Link>} />
             <div className="card-body col gap-12">
               <div className="row gap-12"><div className="grow"><ProgressBar value={progress.pct} /></div><span className="strong num">{progress.pct}%</span></div>
               {tasks.map((t) => <Checkbox key={t.id} checked={t.done} onChange={(v) => store.update('tasks', t.id, { done: v })} label={<span className={t.done ? 'faint' : ''} style={{ textDecoration: t.done ? 'line-through' : undefined }}>{t.title}</span>} />)}
@@ -63,16 +94,11 @@ export default function Overview() {
               <CardHead title="Subprojects" actions={<Link to={`${base}/subprojects`} className="small">View all</Link>} />
               <div className="list">
                 {subs.slice(0, 6).map((s) => { const t = taskProgress(s.id); return (
-                  <Link key={s.id} to={`/p/${s.id}`} className="list-row"><ProjectIcon project={s} size="sm" /><div className="grow"><div className="strong truncate">{s.name}</div><div className="meta">{promptsOf(s.id).length} prompts · {t.pct}% tasks</div></div><StatusBadge status={s.status} /></Link>
+                  <Link key={s.id} to={`/p/${s.id}`} className="list-row"><ProjectIcon project={s} size="sm" /><div className="grow"><div className="strong truncate">{s.name}</div><div className="meta">{(() => { const sp = promptStats(promptsOf(s.id)); return sp.total ? `${sp.done}/${sp.total} prompts done` : 'No prompts'; })()} · {t.pct}% tasks</div></div><StatusBadge status={s.status} /></Link>
                 ); })}
               </div>
             </Card>
           )}
-          <Card>
-            <CardHead title="Prompts" sub={`${prompts.filter((p) => p.type === 'mandatory').length} mandatory · ${prompts.filter((p) => p.type === 'optional').length} optional`} actions={<Link to={`${base}/prompts`} className="small">Manage</Link>} />
-            {prompts.length ? <div className="list">{prompts.slice(0, 5).map((p) => <Link key={p.id} to={`${base}/prompts/${p.id}`} className={`list-row${p.type === 'mandatory' ? ' mandatory' : ''}`}><div className="grow"><div className="strong truncate">{p.title}</div><div className="meta truncate">{p.description || p.content.slice(0, 120)}</div></div><TypeBadge type={p.type} /></Link>)}</div>
-              : <div className="card-body row row-wrap"><Button variant="primary" icon={<Plus />} onClick={() => nav(`${base}/prompts/new`)}>Add prompt</Button><Button icon={<Upload />} onClick={() => nav(`/import?dest=${project.id}`)}>Bulk import</Button></div>}
-          </Card>
         </div>
         <div className="col gap-16">
           <Card>

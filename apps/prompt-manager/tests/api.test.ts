@@ -437,6 +437,29 @@ test('permanent IDs: projects, prompts, inputs, templates, Input Library; backfi
   assert.ok(ej.json.prompts.some((p: any) => p.id === `PR${ca}06` && p.inputs.some((i: any) => i.id === `PR${ca}06@I02` && i.options.includes('Marketers'))));
 });
 
+test('prompts can be ticked done: no new version, modified date kept, copies start not done', async () => {
+  const pj = uid(), pr = uid();
+  await push([{ entity: 'projects', op: 'create', id: pj, data: { name: 'Done tracking' } }, { entity: 'prompts', op: 'create', id: pr, data: { project_id: pj, title: 'Step one', content: 'Do it.' } }]);
+  const row = async () => (await q.get(`SELECT done, done_at, version_no, updated_at FROM prompts WHERE id=?`, pr)) as any;
+  const before = await row();
+  assert.equal(Number(before.done), 0);
+  await new Promise((r) => setTimeout(r, 5));
+  await push([{ entity: 'prompts', op: 'update', id: pr, data: { done: true, done_at: '1999-01-01' } }]);
+  const after = await row();
+  assert.equal(Number(after.done), 1);
+  assert.ok(after.done_at && after.done_at > '2000', 'done_at is set by the server');
+  assert.equal(Number(after.version_no), Number(before.version_no), 'not a new version');
+  assert.equal(after.updated_at, before.updated_at, 'modified date unchanged');
+  const act = (await q.get(`SELECT summary FROM activity WHERE entity_id=? ORDER BY created_at DESC LIMIT 1`, pr)) as any;
+  assert.match(act.summary, /marked done/);
+  const dup = await call('POST', `/api/projects/${pj}/duplicate`, { name: 'Done tracking copy', parts: { prompts: true } });
+  assert.equal(dup.status, 200, JSON.stringify(dup.json));
+  const copy = (await q.get(`SELECT done FROM prompts WHERE project_id=? AND deleted=0`, dup.json.id ?? dup.json.project?.id)) as any;
+  assert.equal(Number(copy.done), 0);
+  await push([{ entity: 'prompts', op: 'update', id: pr, data: { done: false } }]);
+  assert.equal((await row()).done_at, null);
+});
+
 test('duplicate project copies the hierarchy', async () => {
   const r = await call('POST', `/api/projects/${projectId}/duplicate`, {});
   const subs = (await q.get(`SELECT COUNT(*) n FROM projects WHERE parent_id=? AND deleted=0`, r.json.id)) as any;

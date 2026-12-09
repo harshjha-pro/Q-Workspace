@@ -100,6 +100,17 @@ export function PromptText({ content, values, className }: { content: string; va
   return <div className={cx('prompt-text', className)}>{parts}</div>;
 }
 
+/** Tick box marking a prompt done (progress tracking; does not change the prompt or its versions). */
+export function PromptDoneBox({ prompt, label }: { prompt: { id: string; title: string; done: boolean }; label?: boolean }) {
+  const toggle = (done: boolean) => { store.update('prompts', prompt.id, { done }); toast.success(done ? `Done: ${prompt.title}` : `Marked not done: ${prompt.title}`); };
+  return (
+    <label className={cx('done-box', prompt.done && 'on', label && 'labelled')} onClick={(e) => e.stopPropagation()} title={prompt.done ? 'Done — click to mark not done' : 'Mark as done'}>
+      <input type="checkbox" checked={prompt.done} aria-label={`Mark “${prompt.title}” ${prompt.done ? 'not done' : 'done'}`} onChange={(e) => toggle(e.target.checked)} onKeyDown={(e) => e.stopPropagation()} />
+      {label && <span>{prompt.done ? 'Done' : 'Mark as done'}</span>}
+    </label>
+  );
+}
+
 /** A permanent ID (PRAA01, TP001, IN003, AA) as a small chip; with `copy`, clicking copies it. */
 export function CodeChip({ code, copy, title }: { code: string | null | undefined; copy?: boolean; title?: string }) {
   if (!code) return null;

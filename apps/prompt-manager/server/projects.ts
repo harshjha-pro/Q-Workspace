@@ -50,7 +50,7 @@ async function duplicateProject(srcId: string, parentId: string | null, name: st
   const promptMap = new Map<string, string>();
   if (parts.prompts) for (const p of (await q.all(`SELECT * FROM prompts WHERE project_id=? AND deleted=0 ORDER BY sort`, srcId)).map((r: any) => fromDb<Prompt>('prompts', r)!)) {
     const id = uuid(); promptMap.set(p.id, id);
-    await createRecord('prompts', id, { ...pick(p, ENTITIES.prompts.writable), project_id: newId }, { silent: true, note: `Duplicated from “${src.name}”` });
+    await createRecord('prompts', id, { ...pick(p, ENTITIES.prompts.writable), project_id: newId, done: false }, { silent: true, note: `Duplicated from “${src.name}”` });
   }
   if (parts.prompts && parts.collections) for (const c of await q.all<any>(`SELECT * FROM collections WHERE project_id=? AND deleted=0`, srcId)) {
     const cid = uuid();

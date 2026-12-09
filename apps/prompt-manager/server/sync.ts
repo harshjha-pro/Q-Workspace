@@ -148,6 +148,7 @@ export async function createRecord(entity: EntityName, id: string, raw: Record<s
       if (!data.content?.trim()) throw new MutationError('Prompt content is required');
       data.variables = mergeVariableMeta(data.content, data.variables, data.instructions);
       data.version_no = 1;
+      data.done_at = data.done ? now() : null;
       if (raw.sort === undefined) data.sort = await nextSort('prompts', 'project_id', data.project_id);
       data.code = await nextPromptCode(data.project_id);
       data.variables = await assignInputIds(id, data.variables);
@@ -242,7 +243,7 @@ export async function updateRecord(entity: EntityName, id: string, raw: Record<s
     if (apply.name) await assertUniqueInput(apply.name, id);
     if (same(current.name, apply.name)) delete apply.name;
   }
-  if (entity === 'tasks' && 'done' in apply) apply.completed_at = apply.done ? now() : null;
+  if ((entity === 'tasks' || entity === 'prompts') && 'done' in apply) apply[entity === 'tasks' ? 'completed_at' : 'done_at'] = apply.done ? now() : null;
   if (entity === 'collection_steps' && 'completed' in apply) apply.completed_at = apply.completed ? now() : null;
   if ((entity === 'prompts' || entity === 'templates') && ('content' in apply || 'instructions' in apply || 'variables' in apply)) {
     const merged = mergeVariableMeta(apply.content ?? current.content, apply.variables ?? current.variables, apply.instructions ?? current.instructions);
@@ -258,12 +259,15 @@ export async function updateRecord(entity: EntityName, id: string, raw: Record<s
     const versioned = entity === 'prompts' && PROMPT_VERSIONED.some((f) => f in apply);
     if (versioned) apply.version_no = current.version_no + 1;
     const quiet = Object.keys(apply).every((k) => QUIET_FIELDS.has(k));
-    row = await patchRow<any>(entity, id, apply, !quiet);
+    // Ticking a prompt done is progress tracking, not an edit: keep its "modified" date.
+    const doneOnly = entity === 'prompts' && Object.keys(apply).every((k) => k === 'done' || k === 'done_at');
+    row = await patchRow<any>(entity, id, apply, !quiet && !doneOnly);
     if (versioned) await snapshotPrompt(row, changeNote || 'Edited');
     if (!quiet && entity !== 'tags') {
       const title = def.titleField ? row[def.titleField] : '';
       let summary = `${def.label} updated${title ? `: ${title}` : ''}`;
       if (entity === 'tasks' && 'done' in apply) summary = `Task ${apply.done ? 'completed' : 'reopened'}: ${row.title}`;
+      if (entity === 'prompts' && 'done' in apply && Object.keys(apply).every((k) => ['done', 'done_at'].includes(k))) summary = `Prompt ${apply.done ? 'marked done' : 'marked not done'}: ${row.title}`;
       if (entity === 'projects' && 'status' in apply) summary = `Status changed to ${String(apply.status).replace('_', ' ')}: ${row.name}`;
       if (entity === 'collection_steps' && 'completed' in apply) summary = `Workflow step ${apply.completed ? 'completed' : 'reopened'}`;
       await logActivity(await projectOf(entity, row), entity, id, 'updated', summary);

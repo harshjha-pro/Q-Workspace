@@ -119,7 +119,7 @@ export function EmptyState({ icon, title, children, action }: { icon: ReactNode;
 }
 
 export function ProgressBar({ value, tone, size }: { value: number; tone?: 'primary' | 'success'; size?: 'sm' }) {
-  return <div className={cx('progress', tone === 'primary' && 'primary', size)} role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></div>;
+  return <div className={cx('progress', tone === 'primary' && 'primary', tone === 'success' && 'success', size)} role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></div>;
 }
 
 export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: ReactNode; count?: number; icon?: ReactNode }[] }) {
