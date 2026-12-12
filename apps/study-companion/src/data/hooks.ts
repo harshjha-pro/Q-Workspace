@@ -40,3 +40,11 @@ export function useProgressMap(): Map<string, Progress> | undefined {
 export function useProgress(id: string): Progress | undefined {
   return useLiveQuery(async () => (await db.progress.get(id)) ?? emptyProgress(id), [id]);
 }
+
+export const HIDE_COMPLETED_KEY = 'hideCompleted';
+
+/** "Hide completed" view setting (shared by Today, Plan, Topics and Edit). Only hides; never deletes. */
+export function useHideCompleted(): [boolean, (on: boolean) => void] {
+  const v = useLiveQuery(async () => ((await db.settings.get(HIDE_COMPLETED_KEY))?.value as boolean | undefined) ?? false, []);
+  return [!!v, (on: boolean) => void db.settings.put({ key: HIDE_COMPLETED_KEY, value: on })];
+}

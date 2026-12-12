@@ -18,6 +18,7 @@ import {
 import type { Progress } from '../domain/types';
 import { DEFAULT_FILTER } from '../domain/topicList';
 import { navigate } from '../router';
+import { useHideCompleted } from '../data/hooks';
 import { PROFILE } from '../profile';
 import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
 
@@ -115,6 +116,7 @@ export function TodayScreen() {
 }
 
 function TodayBody({ e }: { e: EngineState }) {
+  const [hide] = useHideCompleted();
   const { seed, day, status, today, progress, off } = e;
   const phase = day.phase;
 
@@ -136,6 +138,8 @@ function TodayBody({ e }: { e: EngineState }) {
   const finalRows = day.type === 'final' && day.planDay !== day.planDays ? [2, 1].flatMap((p) => finalWeekList(seed, phase, p as 1 | 2, progress, today)) : [];
 
   const firstOpen = [...rollover, ...studyRows, ...finalRows].find((r) => r.state !== 'done' && r.item.kind === 'topic');
+  const visible = (rows: typeof studyRows) => (hide ? rows.filter((r) => r.state !== 'done') : rows);
+  const hiddenToday = hide ? [...rollover, ...studyRows, ...finalRows].filter((r) => r.state === 'done').length : 0;
   const name = (id: string) => seed.topics.find((t) => t.id === id)?.name ?? id;
 
   return (
@@ -208,7 +212,7 @@ function TodayBody({ e }: { e: EngineState }) {
       {rollover.length > 0 && (
         <>
           <SectionTitle>Carry-over from Phase 1</SectionTitle>
-          <ItemList rows={rollover.slice(0, 5)} round="learn" today={today} progress={progress} />
+          <ItemList rows={visible(rollover).slice(0, 5)} round="learn" today={today} progress={progress} />
           {rollover.length > 5 && (
             <button
               type="button"
@@ -229,8 +233,13 @@ function TodayBody({ e }: { e: EngineState }) {
           {day.type === 'final' ? 'Final week: R3' : round === 'learn' ? "Today's Study Plan" : `Today's ${ROUND_LABEL[round]} revision`}
         </SectionTitle>
       )}
-      {studyRows.length > 0 && <ItemList rows={studyRows} round={round} today={today} progress={progress} />}
-      {finalRows.length > 0 && <ItemList rows={finalRows} round="r3" today={today} progress={progress} />}
+      {studyRows.length > 0 && <ItemList rows={visible(studyRows)} round={round} today={today} progress={progress} />}
+      {finalRows.length > 0 && <ItemList rows={visible(finalRows)} round="r3" today={today} progress={progress} />}
+      {hiddenToday > 0 && (
+        <p className="mt-2 flex items-center gap-1.5 text-[14px] text-ok">
+          <Icon name="check" size={16} strokeWidth={3} /> {hiddenToday} completed today (hidden)
+        </p>
+      )}
       {(day.type === 'sunday' || day.type === 'off' || day.type === 'mock') && studyRows.length === 0 && (
         <p className="rounded-2xl bg-white px-4 py-3 text-[15px] text-muted">No study list today. Your next topics are waiting on the next study day.</p>
       )}

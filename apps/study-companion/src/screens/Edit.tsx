@@ -12,6 +12,7 @@ import { capacityOf, roundOf, type Round } from '../domain/allocate';
 import { dayOfWeek, formatLong, formatMonth, formatShort, isISODate } from '../domain/dates';
 import {
   applyOverride,
+  mergeVisibleOrder,
   moveTopic,
   movedTopics,
   orderFor,
@@ -22,7 +23,9 @@ import {
 } from '../domain/planOverride';
 import { phaseSchedule, type ScheduledItem } from '../domain/schedule';
 import { completedOn, phaseStatus } from '../domain/status';
-import { daysInMonth, dayInfo, monthOf } from '../domain/today';
+import { daysInMonth, dayInfo, isCompleted, monthOf } from '../domain/today';
+import { useHideCompleted } from '../data/hooks';
+import { HideCompletedToggle } from '../components/HideCompleted';
 import type { Phase, Seed } from '../domain/types';
 
 type PaperChoice = 1 | 2 | 'both';
@@ -120,7 +123,10 @@ function EditBody({ e }: { e: EngineState }) {
   const phase = e.seed.meta.phases.find((p) => p.id === ROUND_TABS.find((r) => r.round === round)!.phaseId)!;
   const papers: (1 | 2)[] = paper === 'both' ? [2, 1] : [paper];
 
-  const all = useMemo(() => phaseSchedule(e.seed, phase, papers, e.off).filter((x) => x.kind === 'topic'), [e.seed, phase, paper, e.off]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [hide] = useHideCompleted();
+  const full = useMemo(() => phaseSchedule(e.seed, phase, papers, e.off).filter((x) => x.kind === 'topic'), [e.seed, phase, paper, e.off]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => (hide ? full.filter((x) => !isCompleted(e.progress.get(x.id), round)) : full), [full, hide, e.progress, round]);
+  const hiddenCount = full.length - all.length;
   const edited = useMemo(() => movedTopics(e.base, e.override), [e.base, e.override]);
 
   // Drag and drop state
@@ -133,7 +139,7 @@ function EditBody({ e }: { e: EngineState }) {
   const rectsRef = useRef<{ id: string; mid: number }[]>([]);
 
   const display = useMemo(() => {
-    if (!drag) return pending ? phaseSchedule(pending.preview.nextSeed, phase, papers, e.off).filter((x) => x.kind === 'topic') : all;
+    if (!drag) return pending ? phaseSchedule(pending.preview.nextSeed, phase, papers, e.off).filter((x) => x.kind === 'topic' && (!hide || !isCompleted(e.progress.get(x.id), round))) : all;
     const moving = all.find((x) => x.id === drag.id)!;
     const rest = all.filter((x) => x.id !== drag.id);
     return [...rest.slice(0, drag.over), moving, ...rest.slice(drag.over)];
@@ -167,9 +173,11 @@ function EditBody({ e }: { e: EngineState }) {
   const endDrag = () => {
     if (!drag) return;
     const moving = all.find((x) => x.id === drag.id)!;
-    const finalList = display.filter((x) => x.paper === moving.paper).map((x) => x.id);
+    const visibleOrder = display.filter((x) => x.paper === moving.paper).map((x) => x.id);
     setDrag(null);
     const current = orderFor(e.seed, phase, moving.paper);
+    // Hidden (completed) topics keep their places; the visible ones take the remaining slots in their new order.
+    const finalList = mergeVisibleOrder(current, visibleOrder);
     // Topics of this paper not shown (none for topics; practice sets are not in the order lists) keep their place.
     if (finalList.join() === current.join()) return;
     const next = withOrder(e.override, phase, moving.paper, finalList);
@@ -216,6 +224,9 @@ function EditBody({ e }: { e: EngineState }) {
         ))}
       </div>
 
+      <div className="mt-3">
+        <HideCompletedToggle hidden={hiddenCount} />
+      </div>
       <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-muted">
         <span className="flex items-center gap-1">
           <Icon name="grip" size={14} /> Drag to reorder

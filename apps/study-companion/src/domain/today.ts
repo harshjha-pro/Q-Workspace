@@ -299,6 +299,9 @@ export interface WeekTopic {
   fromEarlier: boolean;
   /** Not finished by the end of this week. */
   continues: boolean;
+  /** First and last date the plan works on it within this period. */
+  first: ISODate;
+  last: ISODate;
 }
 
 export interface WeekSummary {
@@ -331,8 +334,9 @@ export function weekSummary(w: WeekView): WeekSummary {
         if (existing) {
           existing.hours += p.hours;
           existing.continues = !p.finishes;
+          existing.last = d.date;
         } else {
-          list.push({ id: p.id, name: p.name, paper, hours: p.hours, fromEarlier: p.continued, continues: !p.finishes });
+          list.push({ id: p.id, name: p.name, paper, hours: p.hours, fromEarlier: p.continued, continues: !p.finishes, first: d.date, last: d.date });
         }
       }
     }
@@ -360,4 +364,19 @@ export function daysInMonth(firstOfMonth: ISODate): number {
   const y = Number(firstOfMonth.slice(0, 4));
   const m = Number(firstOfMonth.slice(5, 7));
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+/**
+ * The round that counts as "completed" for a topic today: Learn in Phase 1,
+ * R1 in Phase 2, R2 in Phase 3, R3 in the final week (and Learn before the plan).
+ */
+export function currentRound(phases: Phase[], today: ISODate): Round {
+  const i = phases.findIndex((p) => today >= p.start && today <= p.end);
+  const phase = i >= 0 ? phases[i] : today < phases[0].start ? phases[0] : phases[phases.length - 1];
+  return roundOf(phase.id);
+}
+
+/** True when the topic is done for the given round (used by "Hide completed"; nothing is removed). */
+export function isCompleted(p: Progress | undefined, round: Round): boolean {
+  return completedOn(p, round) !== null;
 }

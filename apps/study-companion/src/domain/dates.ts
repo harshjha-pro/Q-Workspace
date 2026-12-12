@@ -110,3 +110,11 @@ export function formatMonth(date: ISODate): string {
 }
 
 const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+/** "Wed 2 Dec" or "Wed 2 – Thu 3 Dec" (same month) or "Mon 30 Nov – Wed 2 Dec". */
+export function formatSpan(a: ISODate, b: ISODate): string {
+  if (a === b) return formatShort(a);
+  const [dow] = formatShort(a).split(' ');
+  const sameMonth = a.slice(0, 7) === b.slice(0, 7);
+  return sameMonth ? `${dow} ${Number(a.slice(8))} – ${formatShort(b)}` : `${formatShort(a)} – ${formatShort(b)}`;
+}

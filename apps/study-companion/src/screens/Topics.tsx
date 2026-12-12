@@ -4,8 +4,10 @@ import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { TopicRow } from '../components/TopicBits';
 import { useEngine } from '../data/engine';
-import { useProgressMap, useTopics } from '../data/hooks';
+import { useHideCompleted, useProgressMap, useTopics } from '../data/hooks';
 import { dueState } from '../domain/schedule';
+import { currentRound, isCompleted } from '../domain/today';
+import { HideCompletedToggle } from '../components/HideCompleted';
 import { TAG_OPTIONS } from '../domain/planOverride';
 import { emptyProgress } from '../domain/progress';
 import {
@@ -112,10 +114,17 @@ export function TopicsScreen() {
 
   const engine = useEngine();
   const ctx = useMemo(() => ({ due: engine?.due, today: engine?.today ?? '' }), [engine?.due, engine?.today]);
-  const list = useMemo(
+  const [hide] = useHideCompleted();
+  const round = engine ? currentRound(engine.seed.meta.phases, engine.today) : 'learn';
+  const filtered = useMemo(
     () => (topics && progress ? filterTopics(topics, progress, filter, ctx) : []),
     [topics, progress, filter, ctx],
   );
+  const list = useMemo(
+    () => (hide && progress ? filtered.filter((t) => !isCompleted(progress.get(t.id), round)) : filtered),
+    [filtered, hide, progress, round],
+  );
+  const hiddenCount = filtered.length - list.length;
   const extra = activeFilterCount(filter);
   const cats = useMemo(() => (topics ? subjectCategories(topics) : []), [topics]);
   const tagList = useMemo(() => (topics ? allTags(topics, TAG_OPTIONS) : [...TAG_OPTIONS]), [topics]);
@@ -183,12 +192,15 @@ export function TopicsScreen() {
           </div>
         </div>
 
-        <p className="mt-2 mb-1 text-[14px] text-muted" aria-live="polite">
-          {topics ? `${list.length} of ${topics.length} topics` : 'Loading…'}
-        </p>
+        <div className="mt-2 mb-1 flex items-center justify-between gap-2">
+          <p className="text-[14px] text-muted" aria-live="polite">
+            {topics ? `${list.length} of ${topics.length} topics` : 'Loading…'}
+          </p>
+          <HideCompletedToggle hidden={hiddenCount} />
+        </div>
 
         {topics && list.length === 0 ? (
-          <EmptyState title="No topics match" body="Clear the search or filters to see all topics." />
+          <EmptyState title={hiddenCount ? 'All matching topics are completed' : 'No topics match'} body={hiddenCount ? `${hiddenCount} completed topic${hiddenCount === 1 ? ' is' : 's are'} hidden. Turn off Hide completed to see them.` : 'Clear the search or filters to see all topics.'} />
         ) : (
           sections.map((sec) => {
             const learned = sec.topics.filter((t) => progress?.get(t.id)?.learnState === 2).length;

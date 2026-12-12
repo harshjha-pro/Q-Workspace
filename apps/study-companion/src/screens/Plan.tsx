@@ -1,31 +1,32 @@
 import { Fragment, useState } from 'react';
-import { AppBar, Card, InfoBox, Screen, SectionTitle } from '../components/Chrome';
+import { AppBar, Card, Screen, SectionTitle } from '../components/Chrome';
 import { Icon } from '../components/Icon';
 import { useEngine, type EngineState } from '../data/engine';
 import { roundOf, type Round } from '../domain/allocate';
-import { dayOfWeek, formatDayMonthYear, formatMonth, formatShort } from '../domain/dates';
-import { completedOn, phaseCompletion, type Gate } from '../domain/status';
-import { monthOf, monthView, planMonths, planWeeks, weekOf, weekSummary, weekView, type ItemState, type WeekDay } from '../domain/today';
+import { dayOfWeek, formatMonth, formatShort, formatSpan } from '../domain/dates';
+import { completedOn, type Gate } from '../domain/status';
+import { isCompleted, monthOf, monthView, planMonths, planWeeks, weekOf, weekSummary, weekView, type ItemState, type WeekDay } from '../domain/today';
+import { useHideCompleted } from '../data/hooks';
+import { HideCompletedToggle } from '../components/HideCompleted';
 import type { Progress } from '../domain/types';
 import { nextState, ROUND_LABEL, setItemState, shortName, STATE_WORD } from '../data/itemActions';
 import { PaperDot, StateCircle } from '../components/Status';
 import { navigate } from '../router';
 
-type Tab = 'overview' | 'weekly' | 'monthly';
+type Tab = 'weekly' | 'monthly';
 type PaperChoice = 1 | 2 | 'both';
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'overview', label: 'Overview' },
   { key: 'weekly', label: 'Weekly' },
   { key: 'monthly', label: 'Monthly' },
 ];
 
 export function PlanScreen({ tab }: { tab?: string }) {
   const e = useEngine();
-  const active: Tab = tab === 'weekly' || tab === 'monthly' ? tab : 'overview';
+  const active: Tab = tab === 'monthly' ? 'monthly' : 'weekly';
   return (
     <>
       <AppBar title="Plan" back="today" action={{ icon: 'calendar', label: 'Mark a day off', onClick: () => navigate('plan/off') }} />
-      <div role="tablist" aria-label="Plan views" className="sticky top-[calc(56px+env(safe-area-inset-top))] z-10 grid grid-cols-3 border-b border-line bg-white">
+      <div role="tablist" aria-label="Plan views" className="sticky top-[calc(56px+env(safe-area-inset-top))] z-10 grid grid-cols-2 border-b border-line bg-white">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -39,83 +40,9 @@ export function PlanScreen({ tab }: { tab?: string }) {
         ))}
       </div>
       <Screen>
-        {e && active === 'overview' && <Overview e={e} />}
         {e && active === 'weekly' && <Period key="week" e={e} mode="week" />}
         {e && active === 'monthly' && <Period key="month" e={e} mode="month" />}
       </Screen>
-    </>
-  );
-}
-
-// ---------- Overview ----------
-
-function Overview({ e }: { e: EngineState }) {
-  const phases = e.seed.meta.phases;
-  const current = e.day.phase.id;
-  const gates = e.gates.filter((g) => g.phaseId === current);
-  return (
-    <>
-      <h2 className="text-[20px] font-bold text-ink">Study Plan Timeline</h2>
-      <ol className="mt-3">
-        {phases.map((p, i) => {
-          const c = phaseCompletion(e.seed, p, e.progress);
-          const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
-          const past = e.today > p.end;
-          const now = p.id === current && e.day.type !== 'before' && e.day.type !== 'after';
-          const last = i === phases.length - 1;
-          return (
-            <li key={p.id} className={`relative flex gap-3 rounded-2xl px-2 py-2 ${now ? 'bg-primary-soft' : ''}`}>
-              <div className="flex w-7 flex-col items-center">
-                <span
-                  className={`z-10 mt-1 grid h-7 w-7 place-items-center rounded-full ${
-                    past ? 'bg-ok text-white' : now ? 'border-[3px] border-primary bg-white' : 'border-2 border-faint bg-white'
-                  }`}
-                >
-                  {past ? <Icon name="check" size={16} strokeWidth={3} /> : now ? <span className="h-3 w-3 rounded-full bg-primary" /> : null}
-                </span>
-                {!last && <span className={`-mb-4 w-[3px] flex-1 ${past ? 'bg-ok' : 'bg-line'}`} />}
-              </div>
-              <div className="min-w-0 flex-1 pb-2">
-                <p className="text-[17px] font-semibold text-ink">
-                  Phase {p.id}: {p.name}
-                </p>
-                <p className={`text-[15px] ${now ? 'text-primary' : 'text-muted'}`}>
-                  {formatDayMonthYear(p.start)} – {formatDayMonthYear(p.end)}
-                </p>
-                <p className="text-[14px] text-muted tabular">
-                  {c.items} items · {p.planDays} plan days · {pct}% complete
-                </p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-
-      {e.status && (
-        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-ok-line bg-ok-bg px-4 py-3">
-          <Icon name="calendar" size={26} className="text-ok" />
-          <div>
-            <p className="text-[17px] font-semibold text-ink">Buffer Days</p>
-            <p className="text-[15px] text-ok tabular">
-              {e.status.buffer} day{e.status.buffer === 1 ? '' : 's'} available · {Math.max(0, e.status.worst.remainingAllowance)} rest days expected
-            </p>
-          </div>
-        </div>
-      )}
-
-      <SectionTitle>Key Checkpoints</SectionTitle>
-      <Card className="divide-y divide-line">
-        {gates.map((g) => (
-          <div key={g.id} className="flex min-h-12 items-center gap-3 px-4 py-2">
-            <Icon name="flag" size={18} fill="currentColor" className={GATE_COLOR[g.state]} />
-            <span className="flex-1 text-[15px] font-semibold text-ink">{g.label}</span>
-            <span className="text-[14px] text-ink tabular">{formatDayMonthYear(g.onTrackDate)}</span>
-          </div>
-        ))}
-      </Card>
-      <div className="mt-4">
-        <InfoBox>If you miss a day, mark it off: dates move automatically and the buffer shows what is left.</InfoBox>
-      </div>
     </>
   );
 }
@@ -138,7 +65,11 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
   const done = finishing.filter((t) => completedOn(e.progress.get(t.id), roundOf((w.days.find((d) => d.pours[1].length || d.pours[2].length) ?? w.days[0]).info.phase.id))).length;
   const roundDay = w.days.find((d) => d.pours[1].length || d.pours[2].length);
   const round = roundOf((roundDay ?? w.days[0]).info.phase.id);
-  const list = papers.flatMap((p) => sum.topics[p]);
+  const [hide] = useHideCompleted();
+  const allTopics = papers.flatMap((p) => sum.topics[p]);
+  const list = hide ? allTopics.filter((t) => !isCompleted(e.progress.get(t.id), round)) : allTopics;
+  const hiddenCount = allTopics.length - list.length;
+  const lastDay = w.days[w.days.length - 1].date;
   const isThisWeek = monday === current;
 
   const events: string[] = [];
@@ -166,7 +97,10 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
               formatMonth(monday)
             )}
           </span>
-          <span className="text-[12px] font-semibold text-primary">{isThisWeek ? `This ${unit}` : `Phase ${(roundDay ?? w.days[3]).info.phase.id}`}</span>
+          <span className="text-[12px] font-semibold text-primary">
+            {isWeek && <span className="font-normal text-muted">{formatSpan(monday, lastDay)} · </span>}
+            {isThisWeek ? `This ${unit}` : `Phase ${(roundDay ?? w.days[3]).info.phase.id}`}
+          </span>
         </div>
         <button type="button" aria-label={`Next ${unit}`} disabled={idx >= weeks.length - 1} onClick={() => setMonday(weeks[idx + 1])} className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-white disabled:opacity-40">
           <Icon name="chevronRight" />
@@ -202,12 +136,17 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
         </div>
       )}
 
-      <SectionTitle>
-        {round === 'learn' ? `Topics to learn this ${unit}` : `${round.toUpperCase()} revision this ${unit}`}
-      </SectionTitle>
+      <SectionTitle>{round === 'learn' ? `Topics to learn this ${unit}` : `${round.toUpperCase()} revision this ${unit}`}</SectionTitle>
+      <div className="-mt-1 mb-2 flex justify-end">
+        <HideCompletedToggle hidden={hiddenCount} />
+      </div>
       {list.length === 0 ? (
         <p className="rounded-2xl bg-white px-4 py-3 text-[15px] text-muted">
-          {sum.finalWeek ? 'Final week: R3 of every topic, spread over the days before Confidence Day (see Today).' : `No topics for ${paper === 'both' ? 'either paper' : 'this paper'} this ${unit}.`}
+          {hiddenCount > 0
+            ? `All ${hiddenCount} topic${hiddenCount === 1 ? '' : 's'} this ${unit} are completed and hidden.`
+            : sum.finalWeek
+              ? 'Final week: R3 of every topic, spread over the days before Confidence Day (see Today).'
+              : `No topics for ${paper === 'both' ? 'either paper' : 'this paper'} this ${unit}.`}
         </p>
       ) : (
         <Card>
@@ -220,7 +159,7 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
                 <Fragment key={t.id}>
                 {heading && (
                   <li className="flex items-center gap-2 bg-page px-4 py-1.5 text-[13px] font-bold text-muted">
-                    <PaperDot paper={t.paper} /> Paper {t.paper === 1 ? 'I' : 'II'} · {sum.topics[t.paper].length} topic{sum.topics[t.paper].length === 1 ? '' : 's'}
+                    <PaperDot paper={t.paper} /> Paper {t.paper === 1 ? 'I' : 'II'} · {list.filter((x) => x.paper === t.paper).length} topic{list.filter((x) => x.paper === t.paper).length === 1 ? '' : 's'}
                   </li>
                 )}
                 <li className="flex items-center gap-2 py-2 pr-1 pl-4">
@@ -228,6 +167,7 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
                     <span className={`block text-[16px] leading-snug font-semibold ${st === 'done' ? 'text-muted line-through decoration-1' : 'text-ink'}`}>{shortName(t.name)}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
                       <span>{t.id}</span>
+                      {isWeek && <span className="font-semibold text-ink tabular">{formatSpan(t.first, t.last)}</span>}
                       {t.fromEarlier && <span className="rounded bg-field px-1.5 font-semibold">from last {unit}</span>}
                       {t.continues && <span className="rounded bg-[#fff4e0] px-1.5 font-semibold text-mark-amber-ink">continues next {unit}</span>}
                     </span>

@@ -189,3 +189,14 @@ export function withoutTopicEdits(ov: PlanOverride, id: string): PlanOverride {
   const { [id]: _b, ...tags } = ov.tags ?? {};
   return { ...ov, topics, tags };
 }
+
+/**
+ * After reordering a filtered list (e.g. with completed topics hidden), puts the
+ * visible topics back into the full order: hidden ones keep their positions and
+ * the visible ones fill the remaining slots in their new sequence.
+ */
+export function mergeVisibleOrder(full: string[], visibleNewOrder: string[]): string[] {
+  const visible = new Set(visibleNewOrder);
+  let k = 0;
+  return full.map((id) => (visible.has(id) ? visibleNewOrder[k++] : id));
+}

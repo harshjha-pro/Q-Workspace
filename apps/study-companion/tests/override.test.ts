@@ -102,3 +102,13 @@ describe('edit screen: topic details, reorder, date-wise list', () => {
     expect(editedTopic({ id: 'P2-2', name: 'n', hours: 5, subject: 's' }, r).hours).toBe(7);
   });
 });
+
+import { mergeVisibleOrder } from '../src/domain/planOverride';
+
+describe('reordering with completed topics hidden', () => {
+  it('hidden topics keep their places', () => {
+    // a and c are completed (hidden); the user drags e above b among the visible ones.
+    expect(mergeVisibleOrder(['a', 'b', 'c', 'd', 'e'], ['e', 'b', 'd'])).toEqual(['a', 'e', 'c', 'b', 'd']);
+    expect(mergeVisibleOrder(['a', 'b'], ['a', 'b'])).toEqual(['a', 'b']);
+  });
+});

@@ -173,3 +173,24 @@ describe('progress in topics (no hours shown)', () => {
     expect(pts[2].actual).toBeNull();
   });
 });
+
+import { currentRound, isCompleted } from '../src/domain/today';
+import { formatSpan } from '../src/domain/dates';
+
+describe('weekly dates and hide completed', () => {
+  it('week topics carry their dates within the week', () => {
+    const s = weekSummary(weekView(seed, '2026-11-30', none, new Map()));
+    expect(s.topics[2][0]).toMatchObject({ id: 'P2-1', first: '2026-12-02', last: '2026-12-03' });
+    expect(formatSpan('2026-12-02', '2026-12-03')).toBe('Wed 2 – Thu 3 Dec');
+    expect(formatSpan('2026-12-02', '2026-12-02')).toBe('Wed 2 Dec');
+    expect(formatSpan('2026-11-30', '2026-12-02')).toBe('Mon 30 Nov – Wed 2 Dec');
+  });
+  it('completed means done for the current round; nothing else changes', () => {
+    expect(currentRound(seed.meta.phases, '2026-12-02')).toBe('learn');
+    expect(currentRound(seed.meta.phases, '2027-03-10')).toBe('r1');
+    expect(currentRound(seed.meta.phases, '2026-11-01')).toBe('learn');
+    const p = setLearnState(emptyProgress('P2-1'), 2, '2026-12-02');
+    expect(isCompleted(p, 'learn')).toBe(true);
+    expect(isCompleted(p, 'r1')).toBe(false);
+  });
+});
