@@ -3,7 +3,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { STATUS_UI, StatusBadge, StatusCard, statusTitle } from '../components/Status';
 import { useEngine } from '../data/engine';
 import { formatShort } from '../domain/dates';
-import type { PaperStatus, StatusKind } from '../domain/status';
+import { completedOn, type PaperStatus, type StatusKind } from '../domain/status';
 import { DEFAULT_FILTER } from '../domain/topicList';
 import { navigate } from '../router';
 import { GateTable } from './Plan';
@@ -49,7 +49,7 @@ export function StatusScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  <Row label="Hours left" f={(p) => `${Math.round(p.remainingHours * 10) / 10} h`} a={s.papers[2]} b={s.papers[1]} />
+                  <Row label="Topics left" f={(p) => String(p.items.filter((it) => !completedOn(e.progress.get(it.id), s.round)).length)} a={s.papers[2]} b={s.papers[1]} />
                   <Row label="Study days needed" f={(p) => String(Math.round(p.neededDays * 10) / 10)} a={s.papers[2]} b={s.papers[1]} />
                   <Row label="Projected finish" f={(p) => formatShort(p.projectedFinish)} a={s.papers[2]} b={s.papers[1]} />
                   <Row label="Latest finish" f={(p) => formatShort(p.latestFinish)} a={s.papers[2]} b={s.papers[1]} />
@@ -61,7 +61,7 @@ export function StatusScreen() {
               </table>
             </Card>
             <p className="mt-2 text-[13px] text-muted">
-              Status is judged at the start of each day: topics you finish today count from tomorrow, and a topic marked In progress counts for the hours the plan gave it so far.
+              Status is judged at the start of each day: topics you finish today count from tomorrow, and a topic marked In progress counts for the part the plan scheduled before today.
             </p>
 
             <SectionTitle>Other Statuses</SectionTitle>
@@ -116,7 +116,7 @@ export function CatchUpScreen() {
   const steps = [
     'Drop the practice sets first.',
     'Shorten flowcharts on easy topics.',
-    'Trim Paper I hours by about a fifth.',
+    'Spend about a fifth less time on Paper I.',
     `Use your remaining buffer days (${s?.buffer ?? 0} left).`,
     'Never drop daily current affairs or accounts topics.',
   ];

@@ -50,7 +50,6 @@ function ItemRow({ row, round, today, progress }: { row: TodayItem; round: Round
           )}
         </span>
       </button>
-      <span className="shrink-0 text-[14px] text-muted tabular">{fmtH(row.hours)}</span>
       <StateCircle
         state={row.state}
         label={`${it.name}: ${ROUND_LABEL[round]} ${STATE_WORD[row.state]}. Tap to change.`}
@@ -58,10 +57,6 @@ function ItemRow({ row, round, today, progress }: { row: TodayItem; round: Round
       />
     </li>
   );
-}
-
-function fmtH(h: number): string {
-  return `${Math.round(h * 10) / 10} h`;
 }
 
 function ItemList({ rows, round, today, progress }: { rows: TodayItem[]; round: Round; today: string; progress: Map<string, Progress> }) {

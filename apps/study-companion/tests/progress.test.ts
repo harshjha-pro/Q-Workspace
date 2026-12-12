@@ -156,3 +156,20 @@ describe('monthly view', () => {
     expect(s.topics[2][0].fromEarlier).toBe(true);
   });
 });
+
+import { planVsActualTopics, revisionsDone, topicSummary } from '../src/domain/progressStats';
+
+describe('progress in topics (no hours shown)', () => {
+  const prog = new Map([learned('P2-3', '2026-12-02'), learned('P1-1', '2026-12-03', { r1On: '2027-03-02' })]);
+  it('counts learned topics per paper out of 76', () => {
+    expect(topicSummary(seed, prog)).toEqual({ paper1: { done: 1, total: 27 }, paper2: { done: 1, total: 49 }, overall: { done: 2, total: 76 } });
+    expect(revisionsDone(seed, prog)).toEqual({ done: 1, total: 228 });
+  });
+  it('plan vs actual counts topics: 76 planned by day 63', () => {
+    const pts = planVsActualTopics(seed, prog, none, '2026-12-03');
+    expect(pts[62].planned).toBe(76);
+    expect(pts[0]).toMatchObject({ planned: 0, actual: 1 });
+    expect(pts[1]).toMatchObject({ planned: 2, actual: 2 }); // Book-keeping and 1857 Revolt both finish on day 2
+    expect(pts[2].actual).toBeNull();
+  });
+});

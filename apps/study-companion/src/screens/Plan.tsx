@@ -133,8 +133,9 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
   const w = isWeek ? weekView(e.seed, monday, e.off, e.progress) : monthView(e.seed, monday, e.off, e.progress);
   const sum = weekSummary(w);
   const idx = weeks.indexOf(monday);
-  const planned = papers.reduce((n, p) => n + w.plannedHours[p], 0);
-  const done = papers.reduce((n, p) => n + w.doneHours[p], 0);
+  const finishing = papers.flatMap((p) => sum.topics[p]).filter((t) => !t.continues);
+  const planned = finishing.length;
+  const done = finishing.filter((t) => completedOn(e.progress.get(t.id), roundOf((w.days.find((d) => d.pours[1].length || d.pours[2].length) ?? w.days[0]).info.phase.id))).length;
   const roundDay = w.days.find((d) => d.pours[1].length || d.pours[2].length);
   const round = roundOf((roundDay ?? w.days[0]).info.phase.id);
   const list = papers.flatMap((p) => sum.topics[p]);
@@ -231,7 +232,6 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
                       {t.continues && <span className="rounded bg-[#fff4e0] px-1.5 font-semibold text-mark-amber-ink">continues next {unit}</span>}
                     </span>
                   </button>
-                  <span className="shrink-0 text-[14px] text-muted tabular">{round1(t.hours)} h</span>
                   <StateCircle
                     state={st}
                     label={`${t.name}: ${ROUND_LABEL[round]} ${STATE_WORD[st]}. Tap to change.`}
@@ -249,14 +249,14 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
         <div className="mt-3 rounded-2xl bg-info-bg px-4 py-3">
           <p className="flex items-start gap-2 text-[15px] text-ink">
             <Icon name="bulb" size={22} className="shrink-0 text-mark-amber" />
-            Complete about {round1(planned)} hours of {paper === 'both' ? 'both papers' : `Paper ${paper === 1 ? 'I' : 'II'}`} this {unit} to stay on track.
+            Finish {planned} topic{planned === 1 ? '' : 's'} of {paper === 'both' ? 'both papers' : `Paper ${paper === 1 ? 'I' : 'II'}`} this {unit} to stay on track.
           </p>
           <div className="mt-2 flex items-center gap-3">
             <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuemin={0} aria-valuemax={planned} aria-valuenow={done}>
               <div className="h-full rounded-full bg-ok" style={{ width: `${Math.min(100, (done / planned) * 100)}%` }} />
             </div>
             <span className="text-[14px] font-semibold text-ink tabular">
-              {round1(done)} / {round1(planned)} h
+              {done} / {planned} topics
             </span>
           </div>
         </div>
@@ -265,7 +265,6 @@ function Period({ e, mode }: { e: EngineState; mode: 'week' | 'month' }) {
   );
 }
 
-const round1 = (h: number) => Math.round(h * 10) / 10;
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -390,7 +389,6 @@ function MonthCalendar({ e, days, papers }: { e: EngineState; days: WeekDay[]; p
                             {shortName(x.name)}
                             {x.continued && <span className="text-muted"> (cont.)</span>}
                           </span>
-                          <span className="text-muted tabular">{round1(x.hours)} h</span>
                         </button>
                         {!done && !x.id.startsWith('PS-') && (
                           <button

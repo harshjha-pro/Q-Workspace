@@ -38,13 +38,12 @@ function Stepper({ label, value, step, min, onChange, suffix }: { label: string;
   );
 }
 
-/** Start date and per-phase days, buffer and daily hours, with a before/after preview. */
+/** Start date and per-phase days and buffer, with a before/after preview. Daily study time is fitted automatically. */
 export function PlanSettingsCard({ e }: { e: EngineState }) {
   const current = useMemo(() => settingsOf(e.seed.meta.phases), [e.seed.meta.phases]);
   const original = useMemo(() => settingsOf(e.base.meta.phases), [e.base.meta.phases]);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PlanSettings>(current);
-  const [touchedHours, setTouchedHours] = useState<Set<number>>(new Set());
 
   const base = e.base.meta.phases;
   const errors = validateSettings(draft, base);
@@ -55,8 +54,8 @@ export function PlanSettingsCard({ e }: { e: EngineState }) {
   const setPhase = (i: number, patch: Partial<PlanSettings['phases'][number]>) => {
     setDraft((d) => {
       const phases = d.phases.map((p, k) => (k === i ? { ...p, ...patch } : p));
-      // When the days change, suggest daily hours that fit the same work (unless edited by hand).
-      if (patch.days !== undefined && phases[i].capacity && !touchedHours.has(i)) {
+      // When the days change, the daily study time is fitted behind the scenes so the same work fits.
+      if (patch.days !== undefined && phases[i].capacity) {
         phases[i] = { ...phases[i], capacity: scaledCapacity(current.phases[i].capacity!, current.phases[i].days, patch.days) };
       }
       return { ...d, phases };
@@ -87,7 +86,6 @@ export function PlanSettingsCard({ e }: { e: EngineState }) {
         onClick={() => {
           setOpen(!open);
           setDraft(current);
-          setTouchedHours(new Set());
         }}
         className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left"
       >
@@ -129,30 +127,6 @@ export function PlanSettingsCard({ e }: { e: EngineState }) {
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
                   <Stepper label={isFinal ? 'Days' : 'Study days'} value={p.days} step={1} min={isFinal ? 2 : 5} onChange={(v) => setPhase(i, { days: Math.round(v) })} />
                   <Stepper label="Buffer days" value={p.buffer} step={1} min={0} onChange={(v) => setPhase(i, { buffer: Math.round(v) })} />
-                  {p.capacity && (
-                    <>
-                      <Stepper
-                        label="Paper I h/day"
-                        value={p.capacity.paper1}
-                        step={0.25}
-                        min={0.25}
-                        onChange={(v) => {
-                          setTouchedHours(new Set(touchedHours).add(i));
-                          setPhase(i, { capacity: { ...p.capacity!, paper1: v } });
-                        }}
-                      />
-                      <Stepper
-                        label="Paper II h/day"
-                        value={p.capacity.paper2}
-                        step={0.25}
-                        min={0.25}
-                        onChange={(v) => {
-                          setTouchedHours(new Set(touchedHours).add(i));
-                          setPhase(i, { capacity: { ...p.capacity!, paper2: v } });
-                        }}
-                      />
-                    </>
-                  )}
                 </div>
                 {isFinal && <p className="mt-1 text-[12px] text-muted">Calendar days, Sunday included; the last day is Confidence Day.</p>}
               </div>
@@ -214,8 +188,7 @@ export function PlanSettingsCard({ e }: { e: EngineState }) {
               disabled={!changed}
               onClick={() => {
                 setDraft(current);
-                setTouchedHours(new Set());
-              }}
+                    }}
               className="min-h-11 flex-1 rounded-xl border border-line font-semibold text-ink disabled:opacity-40"
             >
               Discard
@@ -226,8 +199,7 @@ export function PlanSettingsCard({ e }: { e: EngineState }) {
               onClick={async () => {
                 await saveOverride(nextOverride(draft), 'Plan dates & days');
                 toast('Plan dates & days saved', { undo: true });
-                setTouchedHours(new Set());
-              }}
+                    }}
               className="min-h-11 flex-1 rounded-xl bg-primary font-semibold text-white disabled:opacity-40"
             >
               Save

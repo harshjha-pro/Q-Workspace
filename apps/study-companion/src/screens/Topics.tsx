@@ -92,7 +92,6 @@ const STATUS_OPTS: { v: StatusFilter; label: string }[] = [
 const SORT_OPTS: { v: SortKey; label: string }[] = [
   { v: 'plan', label: 'Plan order' },
   { v: 'due', label: 'Due date (soonest first)' },
-  { v: 'hours', label: 'Hours (most first)' },
   { v: 'mark', label: 'Mark (RED first)' },
 ];
 

@@ -53,7 +53,7 @@ export function SettingsScreen() {
         </Card>
         <ResetMoves />
         <div className="mt-4">
-          <InfoBox>Editing dates and daily hours, backup and restore, and Plan Admin arrive in M4.</InfoBox>
+          <InfoBox>Plan dates and topic edits are on the Edit tab. Backup and restore arrive in M4.</InfoBox>
         </div>
       </Screen>
     </>

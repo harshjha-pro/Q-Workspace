@@ -8,7 +8,7 @@ import { TagEditor } from '../components/TopicEdit';
 import { PlanSettingsCard } from '../components/PlanSettingsCard';
 import { saveOverride } from '../data/actions';
 import { useEngine, type EngineState } from '../data/engine';
-import { roundOf, type Round } from '../domain/allocate';
+import { capacityOf, roundOf, type Round } from '../domain/allocate';
 import { dayOfWeek, formatLong, formatMonth, formatShort, isISODate } from '../domain/dates';
 import {
   applyOverride,
@@ -384,7 +384,6 @@ function EditRow({
         </span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 pl-[18px] text-[13px] text-muted tabular">
           <span>{x.id}</span>
-          <span>· {Math.round(x.hours * 10) / 10} h</span>
           <span>
             · {formatShort(x.start)}
             {x.finish !== x.start && ` – ${formatShort(x.finish)}`}
@@ -564,18 +563,23 @@ function EditTopicSheet({ e, phase, item, round, onClose }: { e: EngineState; ph
   const baseTopic = e.base.topics.find((t) => t.id === item.id)!;
   const topic = e.seed.topics.find((t) => t.id === item.id)!;
   const [name, setName] = useState(topic.name);
-  const [hours, setHours] = useState(String(topic.hours));
+  // Duration is shown in study days (at the topic's Learn-phase daily time); stored as the plan's internal estimate.
+  const perDay = capacityOf(e.seed.meta.phases[0], item.paper);
+  const toDays = (h: number) => Math.round((h / perDay) * 10) / 10;
+  const [days, setDays] = useState(String(toDays(topic.hours)));
   const [subject, setSubject] = useState(topic.subject);
   const [start, setStart] = useState(item.start);
   const subjects = useMemo(() => [...new Set(e.seed.topics.map((t) => t.subject))].sort(), [e.seed.topics]);
 
-  const h = Number(hours);
+  const daysNum = Number(days);
+  const untouched = daysNum === toDays(topic.hours);
+  const h = untouched ? topic.hours : Math.round(daysNum * perDay * 100) / 100;
   const edit = {
     ...(name.trim() !== baseTopic.name ? { name: name.trim() } : {}),
     ...(h !== baseTopic.hours ? { hours: h } : {}),
     ...(subject.trim() !== baseTopic.subject ? { subject: subject.trim() } : {}),
   };
-  const errors = validateTopicEdit({ name, hours: h, subject });
+  const errors = validateTopicEdit({ name, hours: h, subject }).map((m) => (m.startsWith('Hours') ? 'Duration must be at least half a day' : m));
   const { [item.id]: _old, ...otherEdits } = e.override.topics ?? {};
   let next: PlanOverride = { ...e.override, topics: Object.keys(edit).length ? { ...otherEdits, [item.id]: edit } : otherEdits };
   let moved: ReturnType<typeof moveTopic> = null;
@@ -623,24 +627,24 @@ function EditTopicSheet({ e, phase, item, round, onClose }: { e: EngineState; ph
       </label>
 
       <div className="mt-3">
-        <span className="mb-1 block text-[15px] font-semibold text-ink">Duration (hours to learn)</span>
+        <span className="mb-1 block text-[15px] font-semibold text-ink">Duration (study days to learn)</span>
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Half an hour less" onClick={() => setHours(String(Math.max(0.5, (Number(hours) || 0) - 0.5)))} className="grid h-12 w-12 place-items-center rounded-xl border border-line text-[22px] font-semibold">
+          <button type="button" aria-label="Half a day less" onClick={() => setDays(String(Math.max(0.5, Math.round(((Number(days) || 0) - 0.5) * 10) / 10)))} className="grid h-12 w-12 place-items-center rounded-xl border border-line text-[22px] font-semibold">
             −
           </button>
           <input
             inputMode="decimal"
-            value={hours}
-            onChange={(ev) => setHours(ev.target.value.replace(',', '.'))}
-            aria-label="Hours"
+            value={days}
+            onChange={(ev) => setDays(ev.target.value.replace(',', '.'))}
+            aria-label="Study days"
             className="h-12 w-24 rounded-xl border border-line bg-white px-3 text-center text-[18px] font-semibold tabular"
           />
-          <button type="button" aria-label="Half an hour more" onClick={() => setHours(String((Number(hours) || 0) + 0.5))} className="grid h-12 w-12 place-items-center rounded-xl border border-line text-[22px] font-semibold">
+          <button type="button" aria-label="Half a day more" onClick={() => setDays(String(Math.round(((Number(days) || 0) + 0.5) * 10) / 10))} className="grid h-12 w-12 place-items-center rounded-xl border border-line text-[22px] font-semibold">
             +
           </button>
-          <span className="text-[13px] text-muted">original {baseTopic.hours} h</span>
+          <span className="text-[13px] text-muted">original {toDays(baseTopic.hours)} days</span>
         </div>
-        {round !== 'learn' && <p className="mt-1 text-[12px] text-muted">Revision time is a share of these hours, so changing them also changes R1, R2 and R3.</p>}
+        {round !== 'learn' && <p className="mt-1 text-[12px] text-muted">Revision time is a share of the learning time, so changing it also changes R1, R2 and R3.</p>}
       </div>
 
       <label className="mt-3 block">
@@ -679,12 +683,12 @@ function EditTopicSheet({ e, phase, item, round, onClose }: { e: EngineState; ph
           type="button"
           onClick={async () => {
             await saveOverride(withoutTopicEdits(e.override, item.id), `Reset ${item.id}`);
-            toast(`${item.id}: name, hours, subject and tags reset`, { undo: true });
+            toast(`${item.id}: name, duration, subject and tags reset`, { undo: true });
             onClose();
           }}
           className="mt-3 min-h-11 text-[15px] font-semibold text-mark-red"
         >
-          Reset name, hours, subject and tags
+          Reset name, duration, subject and tags
         </button>
       )}
     </Sheet>

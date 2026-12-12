@@ -127,7 +127,7 @@ function TopicDetail({ topic, progress, autoMove }: { topic: TopicRecord; progre
         <div className="px-4">
           {isHabit ? (
             <div className="mt-4">
-              <InfoBox>Current affairs is a daily habit, not a scheduled topic. Tick it on Today; each tick credits a share of its {topic.hours} hours.</InfoBox>
+              <InfoBox>Current affairs is a daily habit, not a scheduled topic, so it has no dates or rounds. Keep your notes here.</InfoBox>
             </div>
           ) : (
             <>

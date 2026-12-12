@@ -39,7 +39,7 @@ export function ProgressDots({ progress, size = 14 }: { progress: Progress; size
 }
 
 export function topicMeta(t: TopicRecord): string {
-  return `${t.id} · ${t.hours} h · ${t.subject}${t.tags?.length ? ` · ${t.tags.join(', ')}` : ''}`;
+  return `${t.id} · ${t.subject}${t.tags?.length ? ` · ${t.tags.join(', ')}` : ''}`;
 }
 
 export const DUE_TONE: Record<DueState['tone'], string> = {

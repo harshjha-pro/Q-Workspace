@@ -167,3 +167,68 @@ export function weakTopics(seed: Seed, progress: ReadonlyMap<string, Progress>):
     for (const key of ['paper2', 'paper1'] as const) for (const id of seed.order.revise[key]) if (progress.get(id)?.mark === m) out.push({ id, mark: m });
   return out;
 }
+
+export interface CountPart {
+  done: number;
+  total: number;
+}
+
+/** Topics learned per paper and overall (scheduled topics only; the two current-affairs habits are not counted). */
+export function topicSummary(seed: Seed, progress: ReadonlyMap<string, Progress>): Record<'paper1' | 'paper2' | 'overall', CountPart> {
+  const out = { paper1: { done: 0, total: 0 }, paper2: { done: 0, total: 0 }, overall: { done: 0, total: 0 } };
+  for (const t of seed.topics) {
+    if (t.kind !== 'topic') continue;
+    const part = t.paper === 1 ? out.paper1 : out.paper2;
+    part.total++;
+    out.overall.total++;
+    if (isDone(progress.get(t.id), 'learn')) {
+      part.done++;
+      out.overall.done++;
+    }
+  }
+  return out;
+}
+
+/** Revision ticks done across R1, R2 and R3 (out of 3 × topics). */
+export function revisionsDone(seed: Seed, progress: ReadonlyMap<string, Progress>): CountPart {
+  let done = 0;
+  let total = 0;
+  for (const t of seed.topics) {
+    if (t.kind !== 'topic') continue;
+    total += 3;
+    const p = progress.get(t.id);
+    done += [p?.r1On, p?.r2On, p?.r3On].filter(Boolean).length;
+  }
+  return { done, total };
+}
+
+/**
+ * Plan versus actual for Phase 1, in topics: how many topics the plan has
+ * finished by each plan day against how many were actually learned by then.
+ * Practice sets are left out. Plan days move with rest days.
+ */
+export function planVsActualTopics(seed: Seed, progress: ReadonlyMap<string, Progress>, off: OffSet, today: ISODate): PlanPoint[] {
+  const phase = seed.meta.phases[0];
+  const finishes: number[] = [];
+  const learnedOn: ISODate[] = [];
+  for (const paper of [1, 2] as const) {
+    const items = phaseItems(seed, phase, paper).filter((i) => i.kind === 'topic');
+    const a = allocate(phaseItems(seed, phase, paper), capacityOf(phase, paper), dayTemplate(phase));
+    for (const it of items) {
+      finishes.push(a.finishDay.get(it.id) ?? phase.planDays);
+      const p = progress.get(it.id);
+      if (p?.learnState === 2 && p.learnedOn) learnedOn.push(p.learnedOn);
+    }
+  }
+  const points: PlanPoint[] = [];
+  for (let d = 1; d <= phase.planDays; d++) {
+    const date = nthStudyDay(phase.start, d, off);
+    points.push({
+      date,
+      planDay: d,
+      planned: finishes.filter((f) => f <= d).length,
+      actual: date <= today ? learnedOn.filter((l) => l <= date).length : null,
+    });
+  }
+  return points;
+}

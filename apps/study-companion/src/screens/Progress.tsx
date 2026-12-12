@@ -9,11 +9,12 @@ import { useEngine, type EngineState } from '../data/engine';
 import {
   activeDates,
   groupBars,
-  hoursSummary,
   markCounts,
   offDaysUsed,
-  planVsActual,
+  planVsActualTopics,
+  revisionsDone,
   studyStreak,
+  topicSummary,
   weakTopics,
   type GroupBar,
 } from '../domain/progressStats';
@@ -30,7 +31,6 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-const r1 = (h: number) => Math.round(h * 10) / 10;
 
 export function ProgressScreen({ tab }: { tab?: string }) {
   const e = useEngine();
@@ -70,9 +70,8 @@ function ProgressBody({
   tab: Tab;
   habits: { date: string; key: string; done: boolean }[];
 }) {
-  const caTicks = habits.filter((h) => h.key === 'CA' && h.done).length;
-  const hours = hoursSummary(e.seed, e.progress, caTicks);
-  if (tab === 'paper') return <ByPaper e={e} hours={hours} />;
+  const topics = topicSummary(e.seed, e.progress);
+  if (tab === 'paper') return <ByPaper e={e} topics={topics} />;
   if (tab === 'topic') return <ByTopic e={e} />;
 
   const streak = studyStreak(
@@ -81,34 +80,35 @@ function ProgressBody({
     e.off,
     e.seed.meta.phases[0].start,
   );
-  const points = planVsActual(e.seed, e.progress, e.off, e.today);
+  const points = planVsActualTopics(e.seed, e.progress, e.off, e.today);
+  const revisions = revisionsDone(e.seed, e.progress);
   const marks = markCounts(e.seed, e.progress);
   const weak = weakTopics(e.seed, e.progress);
   const off = offDaysUsed(e.seed, e.off).find((o) => o.phaseId === e.day.phase.id);
   const lastActual = [...points].reverse().find((p) => p.actual !== null);
-  const gap = lastActual ? r1((lastActual.actual ?? 0) - lastActual.planned) : 0;
+  const gap = lastActual ? (lastActual.actual ?? 0) - lastActual.planned : 0;
 
   return (
     <>
       <div className="flex flex-col items-center">
-        <Ring value={pct(hours.overall.done, hours.overall.total)} size={168} stroke={14} color="var(--color-ok)" />
+        <Ring value={pct(topics.overall.done, topics.overall.total)} size={168} stroke={14} color="var(--color-ok)" />
         <p className="mt-2 text-[19px] font-bold text-ink">Overall Progress</p>
         <p className="text-[15px] text-muted tabular">
-          {r1(hours.overall.done)} of {hours.overall.total} h · {hours.topicsLearned} / {hours.topicsTotal} topics learned
+          {topics.overall.done} of {topics.overall.total} topics learned
         </p>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <Tile icon="clock" iconClass="text-primary" value={`${r1(hours.overall.done)}h`} label="Study Hours" />
-        <Tile icon="book" iconClass="text-mark-green" value={`${hours.topicsLearned} / ${hours.topicsTotal}`} label="Topics Learned" />
+        <Tile icon="book" iconClass="text-mark-green" value={`${topics.overall.done} / ${topics.overall.total}`} label="Topics Learned" />
+        <Tile icon="refresh" iconClass="text-primary" value={`${revisions.done} / ${revisions.total}`} label="Revisions Done" />
         <Tile icon="flame" iconClass="text-paper2" value={`${streak} day${streak === 1 ? '' : 's'}`} label="Streak" />
         <Tile icon="calendar" iconClass="text-primary" value={off ? `${off.used} / ${off.allowance}` : '—'} label="Rest Days Used" />
       </div>
 
       <SectionTitle>Subject Wise Progress</SectionTitle>
       <Card className="space-y-3 px-4 py-3">
-        <PaperBar label="Paper I" color="bg-paper1" dot="bg-paper1" done={hours.paper1.done} total={hours.paper1.total} />
-        <PaperBar label="Paper II" color="bg-paper2" dot="bg-paper2" done={hours.paper2.done} total={hours.paper2.total} />
+        <PaperBar label="Paper I" color="bg-paper1" dot="bg-paper1" done={topics.paper1.done} total={topics.paper1.total} />
+        <PaperBar label="Paper II" color="bg-paper2" dot="bg-paper2" done={topics.paper2.done} total={topics.paper2.total} />
       </Card>
 
       {e.status && (
@@ -117,7 +117,7 @@ function ProgressBody({
         </div>
       )}
 
-      <SectionTitle>Plan vs actual (hours)</SectionTitle>
+      <SectionTitle>Plan vs actual (topics)</SectionTitle>
       <Card className="px-2 pt-3 pb-2">
         <Suspense fallback={<div className="h-[220px]" />}>
           <PlanChart points={points} today={e.today} />
@@ -130,7 +130,7 @@ function ProgressBody({
           {lastActual && (
             <span className={`font-semibold tabular ${gap < 0 ? 'text-mark-red' : 'text-ok'}`}>
               {gap >= 0 ? '+' : '−'}
-              {Math.abs(gap)} h vs plan
+              {Math.abs(gap)} topic{Math.abs(gap) === 1 ? '' : 's'} vs plan
             </span>
           )}
         </div>
@@ -163,25 +163,24 @@ function ProgressBody({
   );
 }
 
-function ByPaper({ e, hours }: { e: EngineState; hours: ReturnType<typeof hoursSummary> }) {
+function ByPaper({ e, topics }: { e: EngineState; topics: ReturnType<typeof topicSummary> }) {
   const bars = groupBars(e.seed, e.progress, 'group');
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
         {([
-          ['Paper I', hours.paper1, 'var(--color-paper1)'],
-          ['Paper II', hours.paper2, 'var(--color-paper2)'],
+          ['Paper I', topics.paper1, 'var(--color-paper1)'],
+          ['Paper II', topics.paper2, 'var(--color-paper2)'],
         ] as const).map(([label, h, color]) => (
           <Card key={label} className="flex flex-col items-center px-2 py-4">
             <Ring value={pct(h.done, h.total)} size={116} stroke={12} color={color} />
             <p className="mt-2 text-[16px] font-bold text-ink">{label}</p>
             <p className="text-[13px] text-muted tabular">
-              {r1(h.done)} / {h.total} h
+              {h.done} / {h.total} topics
             </p>
           </Card>
         ))}
       </div>
-      <p className="mt-2 text-[13px] text-muted">Paper I includes 16 h of current affairs, credited per daily tick.</p>
       {([2, 1] as const).map((paper) => (
         <section key={paper}>
           <SectionTitle>{paper === 2 ? 'Paper II by part' : 'Paper I by group'}</SectionTitle>
@@ -196,7 +195,7 @@ function ByTopic({ e }: { e: EngineState }) {
   const bars = groupBars(e.seed, e.progress, 'subject');
   return (
     <>
-      <p className="text-[15px] text-muted">Hours learned per subject. The coloured strip shows the marks of its topics.</p>
+      <p className="text-[15px] text-muted">Topics learned per subject. The coloured strip shows the marks of its topics.</p>
       {([2, 1] as const).map((paper) => (
         <section key={paper}>
           <SectionTitle>Paper {paper === 1 ? 'I' : 'II'}</SectionTitle>
@@ -215,11 +214,11 @@ function GroupList({ bars }: { bars: GroupBar[] }) {
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[15px] font-semibold text-ink">{b.group}</span>
             <span className="shrink-0 text-[13px] text-muted tabular">
-              {b.learned}/{b.topics} topics · {pct(b.hoursLearned, b.hoursTotal)}%
+              {b.learned}/{b.topics} topics · {pct(b.learned, b.topics)}%
             </span>
           </div>
-          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-field" role="progressbar" aria-label={`${b.group} hours learned`} aria-valuenow={pct(b.hoursLearned, b.hoursTotal)} aria-valuemin={0} aria-valuemax={100}>
-            <div className={`h-full rounded-full ${b.paper === 1 ? 'bg-paper1' : 'bg-paper2'}`} style={{ width: `${pct(b.hoursLearned, b.hoursTotal)}%` }} />
+          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-field" role="progressbar" aria-label={`${b.group} topics learned`} aria-valuenow={pct(b.learned, b.topics)} aria-valuemin={0} aria-valuemax={100}>
+            <div className={`h-full rounded-full ${b.paper === 1 ? 'bg-paper1' : 'bg-paper2'}`} style={{ width: `${pct(b.learned, b.topics)}%` }} />
           </div>
           <div className="mt-1 flex h-1.5 overflow-hidden rounded-full" aria-label={`Marks: ${b.marks.green} green, ${b.marks.amber} amber, ${b.marks.red} red, ${b.marks.none} not marked`} role="img">
             {(['green', 'amber', 'red', 'none'] as Mark[]).map((m) =>
@@ -265,11 +264,11 @@ function PaperBar({ label, color, dot, done, total }: { label: string; color: st
         </span>
         <span className="text-[17px] font-bold text-ink tabular">{v}%</span>
       </div>
-      <div className="mt-1 h-2 overflow-hidden rounded-full bg-field" role="progressbar" aria-label={`${label} hours learned`} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-field" role="progressbar" aria-label={`${label} topics learned`} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
         <div className={`h-full rounded-full ${color}`} style={{ width: `${v}%` }} />
       </div>
       <p className="mt-0.5 text-[12px] text-muted tabular">
-        {r1(done)} of {total} h
+        {done} of {total} topics
       </p>
     </div>
   );
