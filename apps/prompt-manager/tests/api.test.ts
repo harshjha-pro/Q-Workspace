@@ -119,7 +119,15 @@ test('files: validation, encryption at rest, versions, extraction, search', asyn
   assert.equal(bad.status, 415);
   const exe = await upload('/api/files/upload', { project_id: subId, category: 'reference' }, { name: 'x.exe', content: 'MZ' });
   assert.equal(exe.status, 415);
-  const up = await upload('/api/files/upload', { project_id: subId, category: 'output', description: 'Plan' }, { name: 'Business Plan.md', content: '# Plan\nZanzibar logistics strategy for {company}.' });
+  // Binary documents go through the content-type check (it once crashed in the bundled Vercel function).
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+  const pdfUp = await upload('/api/files/upload', { project_id: subId, category: 'output' }, { name: 'Brief.pdf', content: pdf });
+  assert.equal(pdfUp.status, 200, JSON.stringify(pdfUp.json));
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook(); wb.addWorksheet('Data').addRow(['Revenue', 42]);
+  const xlsxUp = await upload('/api/files/upload', { project_id: subId, category: 'output' }, { name: 'Numbers.xlsx', content: Buffer.from(await wb.xlsx.writeBuffer()) });
+  assert.equal(xlsxUp.status, 200, JSON.stringify(xlsxUp.json));
+  const up =await upload('/api/files/upload', { project_id: subId, category: 'output', description: 'Plan' }, { name: 'Business Plan.md', content: '# Plan\nZanzibar logistics strategy for {company}.' });
   assert.equal(up.status, 200, JSON.stringify(up.json));
   fileId = up.json.file.id;
   assert.equal(up.json.version.label, '1.0');

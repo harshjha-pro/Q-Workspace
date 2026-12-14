@@ -1,6 +1,6 @@
 import net from 'node:net';
 import fs from 'node:fs';
-import { fileTypeFromFile } from 'file-type';
+import { fileTypeFromBuffer } from 'file-type';
 import { config } from './config';
 
 export type Preview =
@@ -21,6 +21,17 @@ const EXPECT: Record<string, string[]> = {
   doc: ['cfb'], xls: ['cfb'], ppt: ['cfb'], jpg: ['jpg'], jpeg: ['jpg'], png: ['png'], webp: ['webp'], gif: ['gif'],
 };
 
+async function readHead(file: string, max: number): Promise<Buffer> {
+  const fh = await fs.promises.open(file, 'r');
+  try {
+    const size = Math.min((await fh.stat()).size, max);
+    const buf = Buffer.alloc(size);
+    let off = 0;
+    while (off < size) { const { bytesRead } = await fh.read(buf, off, size - off, off); if (!bytesRead) break; off += bytesRead; }
+    return buf.subarray(0, off);
+  } finally { await fh.close(); }
+}
+
 export async function validateContent(file: string, ext: string): Promise<{ ok: boolean; reason?: string; mime?: string }> {
   if (TEXT_EXT.has(ext)) {
     const fd = fs.openSync(file, 'r');
@@ -32,7 +43,10 @@ export async function validateContent(file: string, ext: string): Promise<{ ok: 
     try { new TextDecoder('utf-8', { fatal: true }).decode(sample.subarray(0, Math.max(0, n - 4))); } catch { return { ok: false, reason: 'Text files must be UTF-8 encoded.' }; }
     return { ok: true };
   }
-  const ft = await fileTypeFromFile(file);
+  // Read the bytes ourselves: file-type's fileTypeFromFile loads a helper package at run time, which
+  // the bundled serverless function (Vercel) does not ship, so every upload failed there.
+  // Office files are ZIPs whose identifying entries can sit anywhere, so look at up to 64 MB.
+  const ft = await fileTypeFromBuffer(await readHead(file, 64 * 1024 * 1024));
   const allowed = EXPECT[ext];
   if (!allowed) return { ok: false, reason: 'This file type is not supported.' };
   if (!ft || !allowed.includes(ft.ext)) return { ok: false, reason: `The file content does not match the .${ext} extension.` };
